@@ -1,6 +1,6 @@
 ---
-description: Run the full impl-flow pipeline (design -> plan -> implement) in one invocation, with a single checkpoint after the plan is drafted before implementation begins
-argument-hint: [summary of what to implement]
+description: impl-flow の全工程（design -> plan -> implement）を 1 回の呼び出しで実行する。計画の作成後、実装開始前に 1 度だけ確認を挟む
+argument-hint: [実装したい内容の概要]
 model: opus
 effort: xhigh
 disable-model-invocation: true
@@ -8,19 +8,19 @@ disable-model-invocation: true
 
 # impl-flow: all
 
-Read the following three files completely, in this exact order, and carry out everything they say — do not summarize, skip, or shortcut any step. `design.md` and `plan.md` are internal instruction files, not standalone commands. Follow all three in sequence, passing `$ARGUMENTS` to the first one:
+次の 3 つのファイルを、この順番どおりに最後まで読み、書かれていることをすべて実行してください。どの手順も要約・省略・近道をしてはいけません。`design.md` と `plan.md` は内部用の指示ファイルであり、単独のコマンドではありません。3 つを順に実行し、最初のファイルに `$ARGUMENTS` を渡してください。
 
 1. `${CLAUDE_SKILL_DIR}/design.md`
 2. `${CLAUDE_SKILL_DIR}/plan.md`
 3. `${CLAUDE_SKILL_DIR}/implement.md`
 
-There is exactly one deviation from running them independently: after finishing everything in file 2 (the planning phase) and before starting anything in file 3 (the implementation phase), stop and use AskUserQuestion **exactly once** to ask the user whether to:
+個別に実行する場合との違いはただ 1 点です。ファイル 2（計画フェーズ）をすべて終えた後、ファイル 3（実装フェーズ）を始める前に、いったん止まって AskUserQuestion を **ちょうど 1 回** 使い、次のどちらにするかをユーザーに尋ねてください。
 
-- proceed straight into the implementation phase now, or
-- stop here, so the plans (already saved under the task-set directory's `before/`) can be reviewed, revised, or distributed first, and implementation can be started later — in this session or a new one — with `/impl-flow:implement {task-set directory}`.
+- このまま実装フェーズに進む
+- ここで止める。計画（タスクセットディレクトリの `before/` に保存済み）を先にレビュー・修正・共有し、実装は後から（このセッションでも新しいセッションでも）`/impl-flow:implement {タスクセットディレクトリ}` で開始する
 
-If the user chooses to stop, end here. Only continue into file 3's instructions if they choose to proceed.
+ユーザーが止めることを選んだら、ここで終了します。進むことを選んだ場合にだけ、ファイル 3 の指示に進んでください。
 
-If `${CLAUDE_SKILL_DIR}/design.md` (or the other two) cannot be read, stop and report that clearly rather than trying to improvise the workflow from memory — this command has no logic of its own beyond what those three files say.
+`${CLAUDE_SKILL_DIR}/design.md`（または他の 2 つ）が読めない場合は、記憶からワークフローを即興で組み立てようとせず、止まってその旨をはっきり報告してください。このコマンドには、これら 3 つのファイルに書かれていること以外のロジックはありません。
 
-Note on effort: this command's frontmatter sets `xhigh` for the whole invocation. A frontmatter effort level applies for the rest of the turn, so unlike running `/impl-flow:implement` on its own — which drops the leader to `medium` — the implementation phase is led at `xhigh` here. That only affects the leader's own orchestration; the code changes still run at whatever effort each plan's `complexity` selected, because the implementation subagents' frontmatter `effort` overrides the session level. If you want the cheaper leader, run `/impl-flow:spec` and `/impl-flow:implement` as two separate invocations instead.
+effort についての注記: このコマンドの frontmatter は呼び出し全体に `xhigh` を設定します。frontmatter の effort レベルはそのターンの終わりまで適用されるため、リーダーを `medium` に下げる単独の `/impl-flow:implement` とは異なり、ここでは実装フェーズも `xhigh` で指揮されます。影響するのはリーダー自身のオーケストレーションだけで、コード変更は引き続き各計画の `complexity` で選ばれた effort で実行されます。実装サブエージェントの frontmatter の `effort` がセッションのレベルより優先されるためです。安価なリーダーにしたい場合は、`/impl-flow:spec` と `/impl-flow:implement` を別々に呼び出してください。

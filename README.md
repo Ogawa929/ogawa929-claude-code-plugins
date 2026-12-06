@@ -1,69 +1,48 @@
 # ogawa929-claude-code-plugins
 
-[日本語版はこちら](#日本語)
+このリポジトリは [Claude Code](https://docs.anthropic.com/claude/code) 向けの個人用プラグインマーケットプレイスです。エディタ上で Claude の機能を拡張する再利用可能なスキルを厳選して収録しています。各プラグインは `plugins/` ディレクトリ以下に独自の `plugin.json` マニフェストと 1 つ以上のスキルファイルを持ち、トップレベルの `.claude-plugin/marketplace.json` がそれらを登録することで、Claude が名前でプラグインを見つけてインストールできるようになります。
 
-This repository is a personal plugin marketplace for [Claude Code](https://docs.anthropic.com/claude/code), hosting a curated collection of reusable skills that extend Claude's capabilities directly inside your editor. Each plugin lives under the `plugins/` directory with its own `plugin.json` manifest and one or more skill files, and the top-level `.claude-plugin/marketplace.json` file registers them so Claude can discover and install them by name.
+## インストール
 
-## Install
-
-Add this marketplace to Claude Code, then install any plugin by its namespaced name:
+このマーケットプレイスを Claude Code に追加し、名前空間付きの名前で任意のプラグインをインストールします。
 
 ```
 /plugin marketplace add Ogawa929/ogawa929-claude-code-plugins
 /plugin install impl-flow@ogawa929
 ```
 
-Plugin skills are namespaced to their plugin name, so the plugin installed above provides commands such as:
+プラグインのスキルはプラグイン名で名前空間が分かれているため、上記でインストールしたプラグインは次のようなコマンドを提供します。
 
 ```
 /impl-flow:spec
 ```
 
-## Available Plugins
+## 収録プラグイン
 
-| Name | Description |
-|------|-------------|
-| `impl-flow` | Interviews you into a use-case document that an independent agent then reviews adversarially, breaks the feature down into commit-sized implementation plans, and executes them with subagents sized to each plan's declared complexity: `/impl-flow:spec` (design+plan) and `/impl-flow:implement` run independently, or `/impl-flow:all` runs the full pipeline in one go. `/impl-flow:fix` is the lighter **fix mode** for changing something that already exists — instead of interviewing a new document into being, it classifies the report as an implementation defect, a specification defect or a new requirement, revises the affected use cases in the existing document, and runs a three-layer omission review (use-case consistency, the file set recorded in the task set's plans, then the repository at large) to catch what a partial fix would leave behind. Every plan it produces starts with a test that fails for the reported symptom. |
-| `git-commit` | An auto-triggered skill (no slash command) that applies a house commit convention when committing: prefix-tagged subjects (`feat`/`fix`/`docs`/`refactor`/`chore`/`revert`), a 50-character noun-phrase summary with no trailing period, What in the subject and Why in the body, and revert-safe commit granularity. Follows whatever language the repository's existing commits use. |
-| `statusline-pack` | A configurable status line for Claude Code — model, directory, git branch, context bar, cost and more. `/statusline-pack:setup` installs a preset into `~/.claude` and wires up `settings.json`; edit `~/.claude/statusline-pack.json` to change the segments, and `/statusline-pack:restore` puts your previous status line back. |
-| `drawio-diagram` | An auto-triggered skill (no slash command) for draw.io / diagrams.net files, applying layout rules that keep a diagram readable to a human: no overlapping shapes, edges or labels, text that fits inside its shape, categories shown through both colour and position, concise supplementary text, and a canvas enlarged to fit the content — with a confirmation step when the drawing area is fixed. Ships `scripts/validate_drawio.py`, which checks the generated XML for spacing, label fit, page overflow and shared edge ports, plus `references/diagram-types.md` covering ER, sequence, state, network and class notations. |
+| 名前 | 説明 |
+|------|------|
+| `impl-flow` | ヒアリングを通じてユースケース文書を作成し、独立したエージェントによる敵対的レビューにかけたうえで、機能をコミット単位の実装計画に分解し、各計画で宣言された複雑度に応じたサブエージェントで実行します。`/impl-flow:spec`（設計＋計画）と `/impl-flow:implement` は個別に実行でき、`/impl-flow:all` は全工程を一度に実行します。`/impl-flow:fix` は既存の機能を変更するための軽量な**修正モード**です。新しい文書をヒアリングで一から作るのではなく、報告内容を実装の欠陥・仕様の欠陥・新規要件のいずれかに分類し、既存文書の該当ユースケースを改訂したうえで、3 層の漏れレビュー（ユースケースの整合性、タスクセットの計画に記録されたファイル群、リポジトリ全体）を実施して、部分的な修正で取り残される箇所を洗い出します。生成される計画はどれも、報告された症状で失敗するテストから始まります。 |
+| `git-commit` | コミット時にコミット規約を適用する自動起動スキル（スラッシュコマンドなし）。プレフィックス付きの件名（`feat`/`fix`/`docs`/`refactor`/`chore`/`revert`）、末尾に句点を付けない 50 文字以内の体言止めの要約、件名に What・本文に Why、revert しても壊れないコミット粒度を守らせます。メッセージの言語はリポジトリの既存コミットに合わせます。 |
+| `statusline-pack` | 設定可能な Claude Code のステータスライン。モデル、ディレクトリ、git ブランチ、コンテキストバー、コストなどを表示します。`/statusline-pack:setup` でプリセットを `~/.claude` にインストールして `settings.json` を設定し、`~/.claude/statusline-pack.json` を編集して表示項目を変え、`/statusline-pack:restore` で以前のステータスラインに戻せます。 |
+| `drawio-diagram` | draw.io / diagrams.net ファイル向けの自動起動スキル（スラッシュコマンドなし）。人が読める図にするためのレイアウトルールを適用します。図形・線・ラベルを重ねない、テキストを図形内に収める、分類を色と配置の両方で示す、補足テキストは簡潔にする、キャンバスを内容に合わせて広げる。描画領域が固定されている場合は確認ステップを挟みます。生成した XML の間隔・ラベルの収まり・ページのはみ出し・線の接続点の重複を検査する `scripts/validate_drawio.py` と、ER 図・シーケンス図・状態遷移図・ネットワーク図・クラス図の記法をまとめた `references/diagram-types.md` を同梱しています。 |
 
-## Adding a New Plugin
+## 新しいプラグインの追加
 
-1. **Create the directory** – add a new folder under `plugins/`, e.g. `plugins/my-plugin/`.
-2. **Add a manifest** – create `.claude-plugin/plugin.json` inside that folder describing the plugin's name, version, and author.
-3. **Add skills** – place one or more skill files (`.md` or `.js`) inside the plugin directory and reference them in `plugin.json`.
-4. **Register the plugin** – add an entry to `.claude-plugin/marketplace.json` at the repository root so Claude's marketplace index picks it up.
+1. **ディレクトリを作成する** – `plugins/` 以下に新しいフォルダを追加します（例: `plugins/my-plugin/`）。
+2. **マニフェストを追加する** – そのフォルダ内に、プラグインの名前・バージョン・作者を記述した `.claude-plugin/plugin.json` を作成します。
+3. **スキルを追加する** – プラグインディレクトリ内に、コマンド（`commands/*.md`）、スキル（`skills/<name>/SKILL.md`）、エージェント（`agents/*.md`）などのファイルを配置します。
+4. **プラグインを登録する** – リポジトリルートの `.claude-plugin/marketplace.json` にエントリを追加し、Claude のマーケットプレイスのインデックスに載るようにします。
 
-## Local Development
+## ローカル開発
 
-Validate a plugin while working on it locally, then load it directly without publishing:
+作業中のプラグインをローカルで検証し、公開せずにそのまま読み込みます。
 
 ```
 claude plugin validate .
-/plugin marketplace add ./claude-plugins
+/plugin marketplace add .
 /reload-plugins
 ```
 
-## License
+## ライセンス
 
-This project is released under the [MIT License](LICENSE).
-
----
-
-## 日本語
-
-このリポジトリは[Claude Code](https://docs.anthropic.com/claude/code)向けの個人用プラグインマーケットプレイスです。エディタ上でClaudeの機能を拡張する再利用可能なスキルを集めています。各プラグインは`plugins/`ディレクトリ以下に配置されており、Claude CodeからそのままインストールしてすぐにSlashコマンドとして利用できます。
-
-### インストール
-
-```
-/plugin marketplace add Ogawa929/ogawa929-claude-code-plugins
-/plugin install impl-flow@ogawa929
-```
-
-スキルはプラグイン名でnamespace管理されているため、上記の例では`/impl-flow:spec`のように呼び出します。
-
-### 詳細について
-
-プラグイン一覧・新規プラグインの追加方法・ローカル開発手順については、上記の英語セクションをご参照ください。
+このプロジェクトは [MIT License](LICENSE) のもとで公開されています。

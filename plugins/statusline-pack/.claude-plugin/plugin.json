@@ -1,7 +1,7 @@
 {
   "name": "statusline-pack",
-  "version": "0.1.0",
-  "description": "A configurable Claude Code status line: model, directory, git branch, context usage, cost, session duration and more. Run /statusline-pack:setup to install a preset into ~/.claude and wire up settings.json, and /statusline-pack:restore to put your previous status line back.",
+  "version": "0.1.1",
+  "description": "設定可能な Claude Code のステータスライン。モデル、ディレクトリ、git ブランチ、コンテキスト使用量、コスト、セッション時間などを表示します。/statusline-pack:setup でプリセットを ~/.claude にインストールして settings.json を設定し、/statusline-pack:restore で以前のステータスラインに戻せます。",
   "author": {
     "name": "Teruyoshi Ogawa"
   },

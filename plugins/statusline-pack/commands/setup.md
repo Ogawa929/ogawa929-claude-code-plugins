@@ -1,56 +1,56 @@
 ---
-description: Install statusline-pack into ~/.claude/settings.json with a chosen layout preset (minimal, standard, or full). Can be undone at any time with /statusline-pack:restore.
+description: 選んだレイアウトプリセット（minimal、standard、full）で statusline-pack を ~/.claude/settings.json にインストールします。/statusline-pack:restore でいつでも元に戻せます。
 argument-hint: [preset: minimal | standard | full]
 disable-model-invocation: true
 ---
 
 # statusline-pack: setup
 
-Install the statusline-pack status line by running the plugin's `setup.py` script and reporting what it did. Follow these steps in order.
+プラグインの `setup.py` スクリプトを実行して statusline-pack のステータスラインをインストールし、その結果を報告します。以下の手順を順番に実行してください。
 
-## 1. Decide the preset
+## 1. プリセットを決める
 
-Trim `$ARGUMENTS`. If it matches exactly `minimal`, `standard`, or `full`, use that preset and do not ask anything.
+`$ARGUMENTS` の前後の空白を取り除きます。それが `minimal`、`standard`、`full` のいずれかに完全一致すれば、そのプリセットを使い、何も尋ねません。
 
-Otherwise, use `AskUserQuestion` (exactly one question) to let the user pick. If `$ARGUMENTS` was non-empty but did not match one of the three presets, do not silently ignore it — tell the user their input was not recognized before asking the question, then let them choose. Offer these three options, each with a short description of what it renders:
+それ以外の場合は、`AskUserQuestion`（質問はちょうど 1 つ）でユーザーに選んでもらいます。`$ARGUMENTS` が空でないのに 3 つのプリセットのどれにも一致しなかった場合は、黙って無視せず、質問の前に入力が認識できなかったことをユーザーに伝えてから選んでもらってください。次の 3 つの選択肢を、それぞれ何が表示されるかの短い説明付きで提示します。
 
-All three presets render on a single line and each one extends the previous, so the choice is
-about how much detail to show on a wide terminal:
+3 つのプリセットはいずれも 1 行で表示され、それぞれが 1 つ前のプリセットを拡張したものなので、
+選択は広いターミナルでどこまで詳しく表示するかの違いです。
 
-- `minimal` — model, dir, git branch, context bar (needs ~45 columns)
-- `standard` — everything in minimal, plus cost, duration, effort (needs ~70 columns)
-- `full` — everything in standard, plus lines changed, rate limits, thinking, output style (needs ~115 columns)
+- `minimal` — モデル、ディレクトリ、git ブランチ、コンテキストバー（約 45 桁必要）
+- `standard` — minimal のすべてに加えて、コスト、経過時間、effort（約 70 桁必要）
+- `full` — standard のすべてに加えて、変更行数、レート制限、thinking、出力スタイル（約 115 桁必要）
 
-Mention, alongside the options, that the order is a priority order: when the terminal is narrower than the line needs, segments are dropped from the end, so `full` degrades towards `standard` and then towards `minimal` rather than wrapping. Picking `full` on a narrow terminal is safe — the tail simply appears when the window is widened.
+選択肢と合わせて、並び順は優先順位であることも伝えてください。ターミナルの幅が行に必要な幅より狭い場合、折り返すのではなく末尾からセグメントが削られるため、`full` は `standard`、さらに `minimal` へと縮退します。狭いターミナルで `full` を選んでも問題はなく、ウィンドウを広げれば末尾が表示されるだけです。
 
-## 2. Run the script
+## 2. スクリプトを実行する
 
-Run this exactly, substituting the chosen preset, and nothing else:
+選んだプリセットを当てはめて次をそのまま実行し、それ以外は何も実行しないでください。
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/setup.py" <preset>
 ```
 
-**Never edit `~/.claude/settings.json` yourself with the Edit or Write tool.** All reading and writing of that file is this script's job, so that formatting and untouched keys stay stable across runs.
+**`~/.claude/settings.json` を Edit や Write ツールで自分で編集してはいけません。** 書式や変更対象外のキーを実行のたびに安定させるため、このファイルの読み書きはすべてこのスクリプトの役割です。
 
-If the script exits with a non-zero code, show the user its stderr output verbatim and stop there. Do not attempt any manual recovery or fall back to editing files by hand.
+スクリプトが 0 以外の終了コードで終わった場合は、その stderr 出力をそのままユーザーに示し、そこで止めてください。手動での復旧や、手でファイルを編集するやり方に切り替えることはしないでください。
 
-## 3. Report the result
+## 3. 結果を報告する
 
-From the script's stdout, read and report:
+スクリプトの stdout から次を読み取って報告します。
 
-- which preset was installed
-- the paths of the three files it wrote (the status line script, the layout config, and `settings.json`)
-- whether a backup of the previous status line was taken, or skipped (and why)
+- どのプリセットがインストールされたか
+- 書き込まれた 3 つのファイルのパス（ステータスラインのスクリプト、レイアウト設定、`settings.json`）
+- 以前のステータスラインのバックアップを取ったか、スキップしたか（とその理由）
 
-Then show the preview section of the output (everything from the first `--- ... ---` sample header onward, covering all four bundled samples) **verbatim, inside a fenced code block**. Do not summarize or reconstruct it — paste the actual output exactly as printed. The script already strips ANSI escape codes when its output is not going to a terminal, so this is safe to paste as-is. Include each sample's name. If any sample run exited non-zero, include its stderr alongside it too.
+続けて、出力のプレビュー部分（最初の `--- ... ---` のサンプル見出し以降すべて。同梱の 4 つのサンプルすべてを含む）を **フェンス付きコードブロック内にそのまま** 示してください。要約したり再構成したりせず、実際の出力を表示どおりに貼り付けます。スクリプトは出力先がターミナルでない場合に ANSI エスケープコードを取り除くので、そのまま貼り付けて問題ありません。各サンプルの名前も含めてください。0 以外の終了コードで終わったサンプルがあれば、その stderr も併せて示してください。
 
-## 4. Closing notes
+## 4. 締めくくり
 
-Tell the user all of the following:
+次のすべてをユーザーに伝えてください。
 
-- Which segments are shown can be changed by hand-editing `~/.claude/statusline-pack.json`. Edits take effect from the next status line refresh — no need to re-run setup or restart Claude Code. Setting `color` or `emoji` to `false` in that file turns off ANSI colors or emoji respectively.
-- **Running this command again overwrites `~/.claude/statusline-pack.json` with the newly chosen preset**, so any hand edits made to it will be lost.
-- **Upgrading the plugin does not update the installed status line automatically.** The copy running lives under `~/.claude/`, so after a plugin update, `/statusline-pack:setup` needs to be run again to refresh the installed script.
-- If a status line was already configured before this run, it was backed up, and `/statusline-pack:restore` can put it back at any time.
-- The status line will show its new layout starting from the next refresh (e.g. after the assistant's next reply, a `/compact`, a permission mode change, or a vim mode switch).
+- どのセグメントを表示するかは `~/.claude/statusline-pack.json` を手で編集して変更できます。編集は次回のステータスライン更新から反映され、セットアップの再実行や Claude Code の再起動は不要です。このファイルで `color` や `emoji` を `false` にすると、それぞれ ANSI カラーや絵文字が無効になります。
+- **このコマンドを再実行すると、新たに選んだプリセットで `~/.claude/statusline-pack.json` が上書きされる**ため、そのファイルへの手での編集は失われます。
+- **プラグインをアップグレードしても、インストール済みのステータスラインは自動では更新されません。** 実際に動いているコピーは `~/.claude/` 以下にあるため、プラグインの更新後はインストール済みのスクリプトを更新するために `/statusline-pack:setup` を再実行する必要があります。
+- 今回の実行前にステータスラインが設定されていた場合はバックアップが取られており、`/statusline-pack:restore` でいつでも元に戻せます。
+- ステータスラインは次回の更新時（例: アシスタントの次の返信、`/compact`、パーミッションモードの変更、vim モードの切り替えの後）から新しいレイアウトで表示されます。

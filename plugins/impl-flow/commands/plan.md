@@ -1,78 +1,78 @@
 ---
-description: Turn a design (or direct requirements) into commit-sized implementation plan files, each self-contained enough to run in a brand-new Claude Code session (Phase 2 of impl-flow: design -> plan -> implement). Not a standalone command — only invoked via /impl-flow:spec or /impl-flow:all.
-argument-hint: [task-set directory, e.g. tasks/20260802-my-feature]
+description: 設計（または直接与えられた要件）を、コミット単位の実装計画ファイルに変換する。各計画は、まったく新しい Claude Code セッションで実行できるほど自己完結している（impl-flow の第 2 フェーズ: design -> plan -> implement）。単独のコマンドではなく、/impl-flow:spec または /impl-flow:all からのみ呼び出される。
+argument-hint: [タスクセットディレクトリ。例: tasks/20260802-my-feature]
 disable-model-invocation: true
 user-invocable: false
 ---
 
 # impl-flow: plan
 
-You are about to create the "implementation plans". Do not write any code yet. The goal is to produce a set of plan documents at a granularity that lets each subsequent implementation phase run safely in its own independent session.
+これから「実装計画」を作成します。まだコードは一切書かないでください。目的は、後続の各実装フェーズがそれぞれ独立したセッションで安全に実行できる粒度で、一連の計画文書を作ることです。
 
-## Steps
+## 手順
 
-1. **Gather the input**
-   - If the design phase (`design.md`, via `/impl-flow:spec` or `/impl-flow:all`) or the diagnose phase (`diagnose.md`, via `/impl-flow:fix`) was just run in this same session, use the requirements finalized there. Either one also settled the task-set directory and wrote or revised `{task-set directory}/usecases.md`; treat that document as the authoritative statement of *what behaviour is expected*, and this conversation as the additional context around it. If the user edited the document after it was written, re-read it — their edits win over what was said in the conversation.
-   - **If the diagnose phase ran, four of its outputs are inputs here, not things to re-derive**: the task-set directory (step 2), the verification contract (step 3), the set of use cases marked "in scope, unchanged" that still need re-verifying, and the files that its omission review landed findings on. Plan for all of them.
-   - Otherwise (this command was invoked directly, standalone), check whether enough information is available to plan the implementation:
-     - Look for a `usecases.md` at the root of the task-set directory you are being pointed at (or, if `$ARGUMENTS` is absent, under the existing task sets). If you find a plausible one, tell the user which file you intend to plan from and confirm it before relying on it — never silently plan from a document they did not point you at.
-     - If there is no such document and the request is under-specified, interview the user briefly yourself before continuing (you don't need the full multi-round rigor of `/impl-flow:design`, but don't guess at missing specifics either). Do not write a use-case document yourself in this path — that is the design phase's deliverable, and `/impl-flow:spec` is the way to get one.
+1. **入力を集める**
+   - この同じセッションで設計フェーズ（`design.md`、`/impl-flow:spec` または `/impl-flow:all` 経由）か診断フェーズ（`diagnose.md`、`/impl-flow:fix` 経由）が直前に実行されていれば、そこで確定した要件を使います。どちらもタスクセットディレクトリを確定させ、`{タスクセットディレクトリ}/usecases.md` を書くか改訂しています。その文書を *どんな振る舞いが期待されるか* についての正式な記述として扱い、この会話をその周辺の追加の文脈として扱ってください。書かれた後にユーザーが文書を編集していたら読み直してください。会話で言われたことよりもユーザーの編集が優先されます。
+   - **診断フェーズが実行されていた場合、その出力のうち 4 つは、導き直すものではなくここでの入力です。** タスクセットディレクトリ（手順 2）、検証の約束事（手順 3）、まだ再検証が必要な「範囲内・変更なし」とされたユースケースの集合、そして漏れレビューの指摘が及んだファイルです。そのすべてを計画に織り込んでください。
+   - それ以外の場合（このコマンドが単独で直接呼び出された場合）は、実装を計画するのに十分な情報があるかを確認します。
+     - 指示されたタスクセットディレクトリのルート（`$ARGUMENTS` がなければ既存のタスクセット以下）に `usecases.md` がないか探します。妥当なものが見つかったら、どのファイルをもとに計画するつもりかをユーザーに伝え、それに頼る前に確認してください。ユーザーが指示していない文書から黙って計画してはいけません。
+     - そのような文書がなく、依頼の情報が不足している場合は、先に進む前に自分で簡単にヒアリングします（`/impl-flow:design` のような複数ラウンドの厳密さは不要ですが、足りない詳細を推測で埋めてもいけません）。この経路ではユースケース文書を自分で書かないでください。それは設計フェーズの成果物であり、それを得る方法は `/impl-flow:spec` です。
 
-2. **Identify or create the task-set directory**
-   - If the design phase or the diagnose phase ran in this session, it already settled the task-set directory and wrote or revised the `usecases.md` there. **Use that directory and skip the rest of this step** — do not ask the user to choose again, and do not create a second dated directory for the same work. This matters most on the diagnose path: that directory will usually already have plans in `after/` and look finished, and appending to it is correct rather than a reason to start fresh. Continue the `seq` numbering from the highest existing one (step 5), never restart at `01`.
-   - If `$ARGUMENTS` is given, treat it as the task-set directory and skip the rest of this step.
-   - Otherwise, use AskUserQuestion to confirm the root directory name where implementation plans are stored. Default: `tasks`.
-   - Look under `{task_dir}` for a directory that clearly overlaps with the requirements gathered in step 1. A task-set directory has the shape `{task_dir}/{yyyymmdd}-{title}/`; once planning has run in it, it contains a `before/` subdirectory (plans not yet executed) and an `after/` subdirectory (plans already committed). Its state is always determined by these two subdirectories, never guessed:
-     - `before/` has files and/or `after/` is empty or absent → this task set is **not finished**.
-     - `before/` is empty or absent and `after/` has files → this task set **looks finished**.
-     - Neither exists (a bare task-set directory holding only `usecases.md`, an empty one, or nothing at all) → planning hasn't happened there yet. A directory left by the design phase looks exactly like this, and is the normal case to plan into.
-   - If a relevant directory exists, tell the user plainly which of these states it's in, and ask whether to reuse it (adding more plans, or replacing the pending ones in `before/`) or start a fresh dated one. Never silently overwrite an existing plan file.
-   - If starting fresh, combine today's date (`{yyyymmdd}`) with a short title agreed on with the user (e.g. kebab-case) to create `{task_dir}/{yyyymmdd}-{title}/`. Reaching this point means there is no `usecases.md` to plan from — say so plainly, since the plans will then rest on this conversation alone.
+2. **タスクセットディレクトリを特定する、または作成する**
+   - このセッションで設計フェーズか診断フェーズが実行されていれば、それがすでにタスクセットディレクトリを確定させ、そこに `usecases.md` を書くか改訂しています。**そのディレクトリを使い、この手順の残りは飛ばしてください。** ユーザーに改めて選ばせたり、同じ作業のために 2 つ目の日付付きディレクトリを作ったりしないでください。これは診断経路で最も重要です。そのディレクトリには通常、`after/` にすでに計画があって完了済みに見えますが、そこに追記するのが正しく、新しく始める理由にはなりません。`seq` の番号は既存の最大値から継続し（手順 5）、`01` からやり直さないでください。
+   - `$ARGUMENTS` が与えられていれば、それをタスクセットディレクトリとして扱い、この手順の残りは飛ばします。
+   - それ以外の場合は、実装計画を保存するルートディレクトリ名を AskUserQuestion で確認します。既定値は `tasks` です。
+   - `{task_dir}` 以下に、手順 1 で集めた要件と明らかに重なるディレクトリがないか探します。タスクセットディレクトリは `{task_dir}/{yyyymmdd}-{title}/` という形をしており、計画が実行されると `before/` サブディレクトリ（未実行の計画）と `after/` サブディレクトリ（コミット済みの計画）を持ちます。その状態は常にこの 2 つのサブディレクトリで判断し、推測してはいけません。
+     - `before/` にファイルがある、かつ／または `after/` が空か存在しない → このタスクセットは **未完了**。
+     - `before/` が空か存在せず、`after/` にファイルがある → このタスクセットは **完了済みに見える**。
+     - どちらも存在しない（`usecases.md` だけを持つタスクセットディレクトリ、空のディレクトリ、あるいは何もない）→ そこではまだ計画が行われていない。設計フェーズが残したディレクトリはまさにこの状態であり、これが計画を作る通常のケースです。
+   - 関連するディレクトリがあれば、それがどの状態にあるかをユーザーにはっきり伝え、それを再利用する（計画を追加する、または `before/` の保留中の計画を置き換える）か、新しく日付付きのものを作るかを尋ねます。既存の計画ファイルを黙って上書きしてはいけません。
+   - 新しく作る場合は、今日の日付（`{yyyymmdd}`）とユーザーと合意した短いタイトル（例: ケバブケース）を組み合わせて `{task_dir}/{yyyymmdd}-{title}/` を作ります。ここに至ったということは計画の拠り所となる `usecases.md` がないということなので、計画がこの会話だけに基づくことになる旨をはっきり伝えてください。
 
-3. **Confirm the verification method**
-   - Check whether the user has a preferred verification method to build into the plans (e.g. running the existing test suite, adding unit tests for the affected scope, lint/typecheck only, manual verification steps, etc.).
-   - If not specified, propose several alternatives based on the state of the codebase and let the user choose via AskUserQuestion. Decide whether verification should differ per plan or be a single overall policy shared by all plans.
-   - **On the diagnose path, one part of this answer is already fixed and is not open to a choice**: every plan first adds a test that fails for the reported symptom, and passes only once that test goes green. Ask the user about the rest of the verification policy as usual, but carry that requirement into every plan — where diagnose recorded that the symptom cannot be captured automatically, carry its manual reproduction steps instead.
+3. **検証方法を確認する**
+   - 計画に組み込みたい検証方法の希望がユーザーにあるかを確認します（例: 既存のテストスイートの実行、影響範囲へのユニットテストの追加、lint / 型チェックのみ、手動での検証手順など）。
+   - 指定がなければ、コードベースの状態に基づいていくつかの選択肢を提案し、AskUserQuestion でユーザーに選んでもらいます。検証を計画ごとに変えるか、すべての計画で共通の方針にするかも決めます。
+   - **診断経路では、この回答の一部がすでに固定されており、選択の余地はありません。** すべての計画は、報告された症状で失敗するテストを最初に追加し、そのテストが通って初めて合格とします。検証方針の残りはいつもどおりユーザーに尋ねますが、この要件はすべての計画に引き継いでください。症状を自動では捉えられないと診断フェーズが記録している場合は、代わりにその手動での再現手順を引き継ぎます。
 
-4. **Create the implementation plans (using the Plan agent)**
-   - Delegate the actual planning to the Agent tool with `subagent_type: "Plan"` (Claude Code's standard implementation-planning agent). This agent cannot write files itself, so it must return each plan's full content directly in its response — see step 5.
-   - **Scale the planning run to the requirements.** By the time this step runs, the design phase has already established the shape of the work, so you know how hard it is. The Agent tool has no per-call effort parameter, so `model` and the `ultrathink` keyword are the only levers available at dispatch time:
-     - Requirements that are broad, architecturally load-bearing, span several subsystems, or still carry unresolved technical risk → dispatch with `model: "opus"` and include the word `ultrathink` in the prompt (Claude Code recognizes the keyword and adds an in-context instruction for deeper reasoning on that turn; it does not change the effort level sent to the API).
-     - Narrow, mechanical, or well-trodden requirements — one subsystem, an established pattern to copy — → dispatch with `model: "sonnet"`.
-     - Otherwise omit `model` and let it inherit. Either way the subagent inherits the session's effort level; do not try to pass `effort` to the Agent tool, it is not a parameter there.
-   - Do not just hand the task off blindly; make the following constraints explicit in the prompt:
-     - **Granularity: one commit = one implementation plan.** Split the work into units that are easy to review and roll back.
-     - **Each plan is assumed to run in a brand-new Claude Code session that holds none of this conversation's context.** The plan documents must not contain references that only make sense in this conversation (e.g. "as discussed above"). Write all necessary background, purpose, and technical context self-contained within each plan.
-     - **Each plan must open with a small structured header** giving its dependencies, file scope, and complexity, exactly in this form:
+4. **実装計画を作成する（Plan エージェントを使う）**
+   - 実際の計画作成は、Agent ツールに `subagent_type: "Plan"`（Claude Code 標準の実装計画用エージェント）で委ねます。このエージェントは自分でファイルを書けないため、各計画の全文を応答の中で直接返させる必要があります。手順 5 を参照してください。
+   - **計画作成の実行規模を要件に合わせる。** この手順が実行される時点では、設計フェーズがすでに作業の形を明らかにしているので、どれほど難しいかは分かっています。Agent ツールには呼び出しごとの effort パラメータがないため、呼び出し時に使える手段は `model` と `ultrathink` キーワードだけです。
+     - 要件が広範、アーキテクチャ上の要、複数のサブシステムにまたがる、あるいは未解決の技術的リスクをまだ抱えている → `model: "opus"` で呼び出し、プロンプトに `ultrathink` という語を含めます（Claude Code はこのキーワードを認識し、そのターンでより深く推論するための指示を文脈内に追加します。API に送られる effort レベルは変わりません）。
+     - 狭い、機械的、あるいは定石どおりの要件（単一のサブシステム、真似すべき確立したパターンがある）→ `model: "sonnet"` で呼び出します。
+     - それ以外は `model` を省略して継承させます。いずれの場合もサブエージェントはセッションの effort レベルを継承します。`effort` を Agent ツールに渡そうとしないでください。そこにはそのパラメータはありません。
+   - 単に丸投げせず、プロンプトで次の制約を明示してください。
+     - **粒度: 1 コミット = 1 実装計画。** レビューしやすく、ロールバックしやすい単位に作業を分けること。
+     - **各計画は、この会話の文脈を一切持たないまったく新しい Claude Code セッションで実行されるものとする。** 計画文書には、この会話の中でしか意味をなさない言及（例: 「上で話したとおり」）を含めてはいけない。必要な背景、目的、技術的な文脈はすべて各計画の中で自己完結して書くこと。
+     - **各計画は、依存関係、ファイル範囲、複雑度を示す小さな構造化ヘッダーで始めること。** 形式は厳密に次のとおり。
        ```
        ---
-       depends_on: [none]   # or a list of seq numbers this plan requires to land first, e.g. [01, 02]
+       depends_on: [none]   # または、先に取り込まれている必要がある seq 番号のリスト。例: [01, 02]
        files:
          - relative/path/to/file/one
          - relative/path/to/file/two
        complexity: medium   # low | medium | high
        ---
        ```
-       This header is machine-read by `/impl-flow:implement` to decide what can run in parallel and which implementation subagent to dispatch — it must be accurate and complete. A plan's `files` list is a hard boundary: the implementer must not touch files outside it (make this explicit in the plan body too, in the instructions the implementer will follow).
-     - **Each plan must declare its own `complexity`**, judged on its own merits rather than inherited from the overall feature — a large feature routinely contains `low` plans, and a small one can contain a `high` plan:
-       - `low` — mechanical and well-scoped. Config or wiring changes, a rename, one more case in an existing switch, copying an established pattern into one more place. Little judgement needed while implementing.
-       - `medium` — the default. New code following an existing pattern, a handful of files, ordinary edge cases and error handling.
-       - `high` — real design judgement is required *during* implementation: non-trivial algorithms or state management, concurrency, data migrations, cross-cutting refactors, tricky failure modes, or anywhere the plan unavoidably leaves decisions to the implementer.
-       - When torn between two levels, pick the higher one. This field selects the model and effort level the implementation subagent runs at, so under-rating a plan costs correctness while over-rating it only costs tokens.
-     - Include the verification method decided in step 3 in each plan.
-     - **On the diagnose path, the omission review's result has to survive into the plans.** Every file a layer-2 or layer-3 finding landed on must appear in some plan's `files` list, or be named in that plan's body as deliberately excluded with the reason. A finding that stays in the conversation is a finding that did not get fixed, which defeats the point of having run the review. State this in the prompt, and check it against the returned plans in step 5 before saving them.
+       このヘッダーは `/impl-flow:implement` が機械的に読み取り、何を並行実行できるか、どの実装サブエージェントを呼び出すかを決めるのに使う。正確かつ完全でなければならない。計画の `files` リストは越えてはならない境界であり、実装者はその外のファイルに触れてはならない（計画本文の、実装者が従う指示の中でもこれを明示すること）。
+     - **各計画は自身の `complexity` を宣言すること。** 機能全体から引き継ぐのではなく、その計画単体で判断する。大きな機能にも `low` の計画はよくあるし、小さな機能に `high` の計画が含まれることもある。
+       - `low` — 機械的で範囲が明確。設定や配線の変更、名前の変更、既存の switch への 1 ケースの追加、確立したパターンをもう 1 箇所に写すこと。実装中の判断はほとんど要らない。
+       - `medium` — 既定値。既存パターンに沿った新規コード、数ファイル程度、通常のエッジケースとエラー処理。
+       - `high` — 実装 *中に* 本格的な設計判断が必要。自明でないアルゴリズムや状態管理、並行処理、データマイグレーション、横断的なリファクタリング、厄介な障害モード、あるいは計画がどうしても実装者に判断を委ねる箇所。
+       - 2 つのレベルで迷ったら高いほうを選ぶ。このフィールドは実装サブエージェントのモデルと effort レベルを決めるため、過小評価は正しさを損ない、過大評価はトークンを余分に使うだけで済む。
+     - 手順 3 で決めた検証方法を各計画に含めること。
+     - **診断経路では、漏れレビューの結果を計画まで生き残らせること。** 第 2 層または第 3 層の指摘が及んだすべてのファイルは、いずれかの計画の `files` リストに含まれるか、その計画の本文で理由とともに意図的に除外したと明記されなければならない。会話の中に留まった指摘は直されなかった指摘であり、レビューを実行した意味がなくなる。これをプロンプトで述べ、保存する前に手順 5 で返ってきた計画と照合してください。
 
-5. **Save the plan files**
-   - After the `Plan` agent returns the plans, **you** (the calling session, which has `Write`) save each one — the `Plan` agent cannot write files itself.
-   - Create `{task-set directory}/before/` if it doesn't exist, and an empty `{task-set directory}/after/` alongside it.
-   - Save each plan as `{task-set directory}/before/{seq}-{title}.md` (`seq` is `01`, `02`, ... in dependency order; if `before/` or `after/` already contain plans from an earlier run, continue the numbering from the highest existing `seq` instead of restarting at `01`).
-   - Each file should include, after the structured header from step 4:
-     - Purpose / goal
-     - Prerequisites / dependencies on other plans, in prose (restating `depends_on`, for a human reader)
-     - Implementation steps
-     - Verification method and definition of done
-     - Suggested commit message
+5. **計画ファイルを保存する**
+   - `Plan` エージェントが計画を返したら、それぞれを **あなた**（`Write` を持つ呼び出し元のセッション）が保存します。`Plan` エージェントは自分でファイルを書けません。
+   - `{タスクセットディレクトリ}/before/` がなければ作成し、その隣に空の `{タスクセットディレクトリ}/after/` も作成します。
+   - 各計画を `{タスクセットディレクトリ}/before/{seq}-{title}.md` として保存します（`seq` は依存順に `01`、`02`、…。`before/` や `after/` に以前の実行の計画がすでにある場合は、`01` からやり直さず、既存の最大の `seq` から番号を継続します）。
+   - 各ファイルには、手順 4 の構造化ヘッダーの後に次を含めます。
+     - 目的・ゴール
+     - 前提条件・他の計画への依存（`depends_on` を人間の読み手向けに文章で言い直したもの）
+     - 実装手順
+     - 検証方法と完了の定義
+     - コミットメッセージの提案
 
-6. **Closing**
-   - Present the list of created plans (seq / title / dependencies / files touched / complexity) to the user as a table and invite review. Mention that `complexity` decides which model and effort level each plan is implemented at, so it is worth correcting by hand if a rating looks wrong.
-   - Let the user know that once review, revisions, or distribution are done (in this session or a later one), they can start implementation with `/impl-flow:implement {task-set directory}` whenever ready — it will pick up whatever is still in `before/`.
+6. **締めくくり**
+   - 作成した計画の一覧（seq / タイトル / 依存関係 / 触れるファイル / 複雑度）を表にしてユーザーに示し、レビューを促します。`complexity` によって各計画が実装されるモデルと effort レベルが決まるので、評価がおかしく見えれば手で修正する価値があることにも触れてください。
+   - レビュー、修正、共有が済んだら（このセッションでも後のセッションでも）、準備ができ次第 `/impl-flow:implement {タスクセットディレクトリ}` で実装を開始でき、`before/` に残っているものが拾われることをユーザーに伝えます。
