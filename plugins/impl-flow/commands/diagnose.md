@@ -1,6 +1,6 @@
 ---
-description: Pin down a bug or change request against an existing use-case document, find the root cause, revise the affected use cases, and hunt for what a partial fix would miss through a three-layer omission review (Phase 1 of impl-flow's fix mode: diagnose -> plan -> implement). Not a standalone command — only invoked via /impl-flow:fix.
-argument-hint: [the bug report or change request]
+description: 既存のユースケース文書をもとにバグや変更要望を特定し、根本原因を突き止め、該当ユースケースを改訂し、3 層の漏れレビューで部分的な修正が見逃すものを洗い出す（impl-flow 修正モードの第 1 フェーズ: diagnose -> plan -> implement）。単独のコマンドではなく、/impl-flow:fix からのみ呼び出される。
+argument-hint: [バグ報告または変更要望]
 model: opus
 effort: high
 disable-model-invocation: true
@@ -9,102 +9,102 @@ user-invocable: false
 
 # impl-flow: diagnose
 
-You are about to pin down a **change to something that already exists** — a bug, a regression, or a revision to behaviour that was already specified. This is the fix-mode counterpart of `design.md`, and the difference between them is where the hard work sits: in design, *what to build* is unknown and the interview carries the weight; here, what to build is largely known and **where the change spreads to** is the unknown that carries it.
+これから、**すでに存在するものへの変更** を特定します。バグ、リグレッション、あるいはすでに仕様化された振る舞いの改訂です。これは `design.md` の修正モード版で、両者の違いは難しい作業がどこにあるかです。design では *何を作るか* が未知で、ヒアリングがその重みを担います。ここでは何を作るかはおおむね分かっており、**変更がどこまで波及するか** が未知で、それが重みを担います。
 
-Do not write any code in this phase. This phase revises exactly one file — the **existing use-case document** of the task set that owns the affected behaviour — and then puts the revision through an omission review (step 7). The implementation plans are a separate deliverable, produced afterwards by `plan.md` into the same task set's `before/`.
+このフェーズではコードを一切書きません。このフェーズが改訂するファイルはちょうど 1 つ、影響を受ける振る舞いを所有するタスクセットの **既存のユースケース文書** で、その改訂を漏れレビューにかけます（手順 7）。実装計画は別の成果物で、その後 `plan.md` が同じタスクセットの `before/` に作成します。
 
-Everything here assumes the affected behaviour already has a use-case document. Step 2 is what establishes that, and it is also the step that sends the work elsewhere when it does not hold.
+ここではすべて、影響を受ける振る舞いにユースケース文書がすでに存在することを前提にしています。それを確かめるのが手順 2 であり、前提が成り立たない場合に作業を他へ回すのも手順 2 です。
 
-## Steps
+## 手順
 
-1. **Grasp the report**
-   - If `$ARGUMENTS` is given, treat it as the reported symptom or change request.
-   - If not, ask the user what is wrong, or what needs to change.
-   - Keep the user's own wording — you will hand it to the reviewer verbatim in step 7, and their phrasing of the symptom is evidence.
+1. **報告を把握する**
+   - `$ARGUMENTS` が与えられていれば、それを報告された症状または変更要望として扱います。
+   - なければ、何がおかしいのか、または何を変える必要があるのかをユーザーに尋ねます。
+   - ユーザー自身の言葉をそのまま残しておいてください。手順 7 でレビュアーにそのまま渡します。ユーザーによる症状の言い表し方は証拠です。
 
-2. **Find the task set that owns the behaviour, and read all of it**
-   - Look under the task directory (default `tasks`) for the task set whose `usecases.md` covers the reported behaviour. If several are plausible, show the user what each one covers and let them pick with AskUserQuestion.
-   - Then read, completely:
-     - `{task-set directory}/usecases.md` — the current specification of what the system does.
-     - **Every plan in `after/` and `before/`.** Their `files:` headers, taken as a union, are the recorded set of files this task set has touched. This is the single most valuable input to step 7 — it is a record, not a guess, and no amount of grepping reconstructs it as reliably.
-   - **If no `usecases.md` covers the reported behaviour, stop and put it to the user** rather than improvising. Do not retro-generate a whole specification for existing code — that costs exactly as much as a full design phase and produces a document nobody reviewed. Offer:
-     - Run `/impl-flow:spec` instead, treating this as new work.
-     - Proceed here anyway against a fresh task set whose `usecases.md` covers **only the scope being touched**, not the surrounding system. Say plainly that step 7's layer 2 will be weak in that case, because there is no recorded file set to check against.
+2. **振る舞いを所有するタスクセットを見つけ、そのすべてを読む**
+   - タスクディレクトリ（既定は `tasks`）以下で、`usecases.md` が報告された振る舞いを扱っているタスクセットを探します。候補が複数あれば、それぞれが何を扱っているかをユーザーに示し、AskUserQuestion で選んでもらいます。
+   - そのうえで、次を最後まで読みます。
+     - `{タスクセットディレクトリ}/usecases.md` — システムが何をするかの現在の仕様。
+     - **`after/` と `before/` のすべての計画。** それらの `files:` ヘッダーの和集合が、このタスクセットが触れたファイルの記録された集合です。これは手順 7 にとって最も価値のある入力です。推測ではなく記録であり、どれだけ grep しても、これほど確実には再構成できません。
+   - **報告された振る舞いを扱う `usecases.md` がない場合は、即興で進めずに止まり、ユーザーに持ち込みます。** 既存コードの仕様全体を後から作り直さないでください。それは設計フェーズ丸ごとと同じだけのコストがかかり、誰もレビューしていない文書を生みます。次を提示します。
+     - 新規の作業として、代わりに `/impl-flow:spec` を実行する。
+     - それでもここで進める。その場合は、周辺のシステムではなく **手を入れる範囲だけ** を扱う `usecases.md` を持つ新しいタスクセットに対して進めます。照合すべき記録されたファイル群がないため、手順 7 の第 2 層が弱くなることをはっきり伝えてください。
 
-3. **Reproduce the symptom and classify it**
-   - Establish the reproduction conditions, the actual observable result, and the result the document leads a reader to expect. Run the code or the tests where that is possible; say so plainly when it is not.
-   - Then classify the report as exactly one of these, and report which:
-     - **A — implementation defect.** A use case already states the correct expected result and the code violates it. `usecases.md` needs no change, or at most a sharpening of wording that was loose enough to permit the bug.
-     - **B — specification defect.** The code matches what the document says, and what the document says is wrong or missing. The document has to change, and so does the code.
-     - **C — new requirement.** Behaviour no use case covers, that nobody implemented wrongly. This is an addition, not a fix.
-   - The classification decides how much of the document moves, so do not skip it. **A broad C belongs in `/impl-flow:spec`, not here** — say so and stop, rather than growing this phase into a design phase. A narrow C (one or two use cases inside an existing task set) is fine to carry on with.
-   - **Interview only where the expected result is genuinely undecided**, using AskUserQuestion, and cap it at one or two rounds. Do not re-run design's requirements interview: the surrounding requirements are already fixed and already in the document. Ask about what the corrected behaviour should be, not about what the feature is for.
+3. **症状を再現して分類する**
+   - 再現条件、実際に観測される結果、文書から読み手が期待するであろう結果を確定させます。可能ならコードやテストを実行し、できない場合はそうはっきり言ってください。
+   - そのうえで、報告を次のちょうど 1 つに分類し、どれかを報告します。
+     - **A — 実装の欠陥。** ユースケースがすでに正しい期待結果を述べており、コードがそれに違反している。`usecases.md` は変更不要か、せいぜいバグを許すほど緩かった文言を引き締める程度。
+     - **B — 仕様の欠陥。** コードは文書の記述どおりだが、文書の記述が間違っているか欠けている。文書を変える必要があり、コードも変える必要がある。
+     - **C — 新規要件。** どのユースケースも扱っておらず、誰かが間違って実装したわけでもない振る舞い。これは修正ではなく追加。
+   - 分類によって文書のどこまでが動くかが決まるので、省略しないでください。**広範な C は `/impl-flow:spec` に属するものであり、ここではありません。** このフェーズを設計フェーズに膨らませるのではなく、その旨を伝えて止まってください。狭い C（既存のタスクセット内の 1〜2 個のユースケース）なら続けて構いません。
+   - **期待結果が本当に未決の場合だけ、AskUserQuestion でヒアリングし**、1〜2 ラウンドに留めます。design の要件ヒアリングをやり直さないでください。周辺の要件はすでに確定していて、すでに文書にあります。尋ねるのは、修正後の振る舞いがどうあるべきかであって、その機能が何のためにあるかではありません。
 
-4. **Find the root cause**
-   - Read the code until you can name the mechanism: the file and line where the behaviour diverges, and why. Do not patch anything.
-   - Being able to state the cause is a precondition for planning a fix. **If you cannot pin it down, stop and report that**, together with what you ruled out — a plan built on a guessed cause produces a fix that changes symptoms rather than behaviour.
-   - Note whether the cause sits inside the file set gathered in step 2 or outside it. Outside means the task set's recorded scope was already incomplete, which raises the stakes for step 7.
+4. **根本原因を突き止める**
+   - メカニズムを名指しできるまでコードを読みます。振る舞いが分岐するファイルと行、そしてその理由です。何も修正しないでください。
+   - 原因を述べられることは、修正を計画するための前提条件です。**突き止められない場合は、止まってその旨を報告し**、除外できたものも併せて伝えます。推測した原因の上に立てた計画は、振る舞いではなく症状を変える修正を生みます。
+   - 原因が手順 2 で集めたファイル群の内側にあるか外側にあるかを記録します。外側なら、タスクセットの記録された範囲がすでに不完全だったことを意味し、手順 7 の重要性が増します。
 
-5. **Decide the use-case diff, explicitly, before editing anything**
-   - Write the diff out in the conversation first, as a table: the `UC-nn` ID, the operation, and what changes.
-   - Four operations, and no others:
-     - **rewrite** — the use case stays, its expected result (or input, or flow) changes. Keep the same ID.
-     - **add** — new behaviour, new ID, continuing from the highest ID in the document.
-     - **retire** — the behaviour goes away. Remove the use case and **leave its ID as a gap.**
-     - **in scope, unchanged** — the use case is correct as written but the fix touches its implementation, so it has to be re-verified. It appears in the diff and in the plans, but the document does not change.
-   - **Never reuse a retired ID.** The plans in `after/` reference use cases by ID, and reusing one silently re-points that history at different behaviour. Gaps in the numbering are the intended, permanent record of a retirement.
-   - Update the `Status` line to reflect reality — the document is no longer "requirements fixed (not yet implemented)" as a whole. State what is implemented and what is pending, e.g. `implemented; UC-03 revised and UC-08 pending`.
-   - **Do not add a change-log, a revision-history section, or a "fixed in" note.** `git` holds the diff, and the document's job is to state what the system does now. This is the same constraint design.md places on scope sections and decision tables, for the same reason.
+5. **何かを編集する前に、ユースケースの差分を明示的に決める**
+   - まず会話の中で、差分を表として書き出します。`UC-nn` の ID、操作、何が変わるか。
+   - 操作は次の 4 つだけです。
+     - **書き換え** — ユースケースは残り、その期待結果（または入力、フロー）が変わる。ID はそのまま。
+     - **追加** — 新しい振る舞い。文書内で最大の ID の続きから新しい ID を振る。
+     - **廃止** — 振る舞いがなくなる。ユースケースを削除し、**その ID は欠番として残す。**
+     - **範囲内・変更なし** — ユースケースは書かれたとおりで正しいが、修正がその実装に触れるため再検証が必要。差分と計画には現れるが、文書は変わらない。
+   - **廃止した ID を再利用しないでください。** `after/` の計画はユースケースを ID で参照しており、ID を再利用すると、その履歴が黙って別の振る舞いを指すことになります。番号の欠けは、廃止を示す意図的で恒久的な記録です。
+   - `ステータス` の行を実態に合わせて更新します。文書は全体としてはもう「要件確定（未実装）」ではありません。何が実装済みで何が保留中かを述べます。例: `実装済み。UC-03 改訂済み、UC-08 保留中`。
+   - **変更履歴、改訂履歴のセクション、「修正済み」の注記を加えないでください。** 差分は `git` が保持しており、文書の役割はシステムが現在何をするかを述べることです。これは design.md がスコープのセクションや決定事項の表に課しているのと同じ制約で、理由も同じです。
 
-6. **Apply the diff**
-   - Edit `usecases.md` **in the task set found in step 2.** Do not create a new dated task-set directory: the document is the single current statement of the behaviour, and a second copy elsewhere immediately starts to rot. New plans go into the same task set's `before/`, and `plan.md` continues the `seq` numbering from what is already there.
-   - Every rule design.md puts on this document still applies: concrete observable expected results, failure and boundary cases as their own use cases, short detail sections, no reference to this conversation.
-   - Show the user the resulting diff of the file.
+6. **差分を適用する**
+   - **手順 2 で見つけたタスクセットの** `usecases.md` を編集します。新しい日付付きのタスクセットディレクトリを作らないでください。文書はその振る舞いについての唯一の現在の記述であり、別の場所に 2 つ目のコピーを作ると、すぐに古びていきます。新しい計画は同じタスクセットの `before/` に入り、`plan.md` はそこにある `seq` の番号を継続します。
+   - design.md がこの文書に課しているルールはすべて引き続き適用されます。具体的で観測可能な期待結果、独立したユースケースとしての失敗ケースと境界ケース、短い詳細セクション、この会話への言及なし。
+   - 結果として生じたファイルの差分をユーザーに示します。
 
-7. **Put the revision through a three-layer omission review**
-   - The revision is a **draft** until this step has run and its findings are triaged. This is the step that earns fix mode its existence: the failure mode of a partial fix is not a wrong specification but an **incomplete** one, applied in one of several places that needed it.
-   - **Ask the user how far to take the review before dispatching anything**, with AskUserQuestion, stating your recommendation first and putting it first in the list. Ground the recommendation in what you found: the classification from step 3, the size of the file set from step 2, and whether the root cause sat outside it.
-     - **Full** — opus, `ultrathink`, all three layers, every omission type in layer 3, up to two rounds. Recommend it when the cause sat outside the recorded file set, when layer 2's file set is large, when the fix changes an expected result other use cases build on, or when the behaviour is expensive to get wrong.
-     - **Light** — one round, no `model` override (inherit). Layers 1 and 2 in full — they are cheap, because both run against records you already gathered — plus only the layer-3 omission types that bear on the diagnosed cause. Report `blocker` and `should-fix` only. The resolution verdict is still required. Recommend it for a class-A defect with a single, clearly localized cause.
-     - **Skip** — no review. Say plainly, here and again in step 9, that the revision went unreviewed and that a partial fix is the risk being accepted.
-   - **Dispatch an independent reviewer** with the Agent tool: `subagent_type: "general-purpose"`, and for Full, `model: "opus"` with the word `ultrathink` in the prompt. Run it in the foreground.
-   - **Give it the artefacts and the repository, not your reasoning.** Pass: the path to the revised `usecases.md`, the task-set directory, the reported symptom in the user's own words, and the root-cause location you identified in step 4. Withhold why you believe the diff is correct and complete — that belief is precisely what the review exists to test. Unlike design.md's reviewer, this one does need the symptom and the cause, because without them it cannot judge the resolution verdict; it does not need anything else from the interview.
-   - **The three layers** — each one asks "what else needed to change?" against a different source of truth:
+7. **改訂を 3 層の漏れレビューにかける**
+   - 改訂は、この手順が実行されてその指摘が選別されるまでは **草稿** です。これこそが修正モードの存在意義となる手順です。部分的な修正の失敗の典型は仕様の誤りではなく **不完全さ** であり、修正が必要な複数の箇所のうち 1 箇所にだけ適用されることです。
+   - **何かを呼び出す前に、レビューをどこまで行うかを AskUserQuestion でユーザーに尋ね**、まず推奨を述べてそれを選択肢の先頭に置きます。推奨は、見つけたことに基づかせてください。手順 3 の分類、手順 2 のファイル群の大きさ、根本原因がその外側にあったかどうか。
+     - **フル** — opus、`ultrathink`、3 層すべて、第 3 層のすべての漏れタイプ、最大 2 ラウンド。原因が記録されたファイル群の外側にあった場合、第 2 層のファイル群が大きい場合、修正が他のユースケースの前提になっている期待結果を変える場合、あるいは間違えるとコストの大きい振る舞いの場合に推奨します。
+     - **ライト** — 1 ラウンド、`model` の指定なし（継承）。第 1 層と第 2 層はすべて実施します（どちらもすでに集めた記録に対して実行するので安価です）。第 3 層は診断した原因に関係する漏れタイプだけ。`blocker` と `should-fix` だけを報告します。解決についての判定は引き続き必須です。原因が 1 つで明確に局所化された分類 A の欠陥に推奨します。
+     - **スキップ** — レビューなし。改訂がレビューされていないこと、そして部分的な修正というリスクを受け入れることを、ここと手順 9 の両方ではっきり伝えてください。
+   - **独立したレビュアーを呼び出す。** Agent ツールで `subagent_type: "general-purpose"`、フルの場合は `model: "opus"` とし、プロンプトに `ultrathink` という語を含めます。フォアグラウンドで実行してください。
+   - **成果物とリポジトリを渡し、あなたの推論は渡さない。** 渡すもの: 改訂した `usecases.md` へのパス、タスクセットディレクトリ、ユーザー自身の言葉による報告された症状、手順 4 で特定した根本原因の場所。差分が正しく完全だと考える理由は伏せてください。その確信こそが、レビューが検証するために存在するものです。design.md のレビュアーと違い、このレビュアーには症状と原因が必要です。それがなければ解決についての判定を下せないからです。ヒアリングのそれ以外のものは必要ありません。
+   - **3 つの層** — どの層も「ほかに何を変える必要があったか？」を、それぞれ異なる拠り所に照らして問います。
 
-     | Layer | Source of truth | The question |
+     | 層 | 拠り所 | 問い |
      | :-- | :-- | :-- |
-     | 1. Specification consistency | the revised `usecases.md` alone | Does any other use case still assume the old behaviour? A rewritten expected result in one use case routinely contradicts a precondition, an input, or an alternative flow stated in another. |
-     | 2. Implementation coverage | the union of `files:` across `after/` and `before/`, plus the document's "Relevant files and interfaces" | Is the changed behaviour realized in more than one place inside this recorded set? Every file in the set is in scope for the question, and the answer is checkable rather than speculative. |
-     | 3. External spillover | the repository at large — `git log`, grep, the test suite | What outside the recorded set depends on the behaviour that is changing? |
+     | 1. 仕様の整合性 | 改訂後の `usecases.md` のみ | 古い振る舞いを前提にしたままのユースケースが他にないか？ あるユースケースで期待結果を書き換えると、別のユースケースで述べられた事前条件、入力、代替フローと矛盾することがよくある。 |
+     | 2. 実装の網羅性 | `after/` と `before/` の `files:` の和集合、および文書の「関連ファイルとインターフェース」 | 変更される振る舞いは、この記録された集合の中の複数の箇所で実現されていないか？ 集合内のすべてのファイルがこの問いの対象であり、答えは推測ではなく検証可能である。 |
+     | 3. 外部への波及 | リポジトリ全体 — `git log`、grep、テストスイート | 記録された集合の外側で、変更される振る舞いに依存しているものは何か？ |
 
-   - **Layer 3 omission types** — work through these by name; they are the recurring shapes of a missed edit, and a review that reports nothing must state which of them it checked:
-     - **Copy-paste sibling** — the same defective logic exists elsewhere, duplicated rather than shared. This is the single most common omission in a bug fix, and the one a plan scoped to the reported symptom is most likely to miss.
-     - **Contract change** — the fix alters a return value, an exception, a nullability, or a thrown-versus-returned decision, and callers were written against the old contract.
-     - **Stale test** — an existing assertion encodes the old expected result and will keep passing, or will start failing for the right reason and get "fixed" back.
-     - **Paired-update miss** — a type, schema, migration, config key, constant table, or fixture that has to move in lockstep with the code and does not.
-     - **One-sided path** — the write path is corrected and the read path is not, or the reverse; likewise serialize/deserialize, encode/decode, add/remove.
-     - **Documentation drift** — a README, comment, or another task set's `usecases.md` still describes the old behaviour.
-   - **Ask it one question the layers cannot reach**, at every depth including Light: *does the revised use-case list, taken as a whole, actually resolve the reported symptom?* The three layers measure whether the revision is complete and consistent; none of them checks that it is aimed at the right thing. A diff can be internally flawless and still leave the reported bug in place.
-     - Answer required in one of two forms: `resolves` — with the chain from symptom to cause to the use case to its expected result — or a statement of what the symptom demands that no use case delivers.
-     - A `does not resolve` verdict sends the work back to step 3 or step 4, not to the editor. Take it to the user with AskUserQuestion.
-   - **Require a specific report shape:**
-     - A coverage line first, per layer: how many use cases layer 1 compared, how many files layer 2 examined out of the recorded set, and which layer-3 types layer 3 checked. This is what makes a short report credible — three findings after examining forty files is a strong result; three findings with no coverage line has not done the work.
-     - Then the findings, ranked, each with: severity (`blocker` / `should-fix` / `nit`), the layer, the file or `UC-nn` it lands on, the concrete thing that would still be wrong after the fix as currently specified, and the one edit that would prevent it.
-     - Then, last, the resolution verdict.
-     - **Consolidate hard — one finding per missing edit.** Findings that a single change would resolve together are one finding. If two findings resolve to the same edit, the report is malformed.
-     - Findings resting on guesses about the codebase must be labelled unverified. The reviewer must not edit any file.
-   - **Triage the findings yourself. Do not apply them wholesale.** For each one: wrong or deliberately out of scope → drop it and keep a one-line reason for step 9; a real gap you can close without a new decision → fix `usecases.md`, or note it as a file that must appear in a plan's `files` list; a real gap needing a decision → back to step 3 with AskUserQuestion.
-   - **Re-dispatch once, Full depth only,** if the revision changed substantially — new use cases, or changed expected results. Tell the second run to re-derive its layers from the revised document. One further round is the limit.
-   - The review is not part of the deliverable. No findings log and no "reviewed by" line goes into `usecases.md`.
+   - **第 3 層の漏れタイプ** — 名前を挙げて順に確認してください。これらは修正漏れの典型的な形であり、何も報告しないレビューは、どのタイプを確認したかを述べなければなりません。
+     - **コピペの兄弟** — 同じ欠陥のあるロジックが、共通化されずに複製されて別の場所にもある。バグ修正で最もよくある漏れであり、報告された症状に範囲を絞った計画が最も見逃しやすいもの。
+     - **契約の変更** — 修正によって戻り値、例外、null 許容性、あるいは例外を投げるか値を返すかの判断が変わり、呼び出し側は古い契約に合わせて書かれている。
+     - **古いテスト** — 既存のアサーションが古い期待結果を表しており、通り続けてしまうか、正しい理由で失敗し始めたのに元に「直される」。
+     - **連動更新の漏れ** — 型、スキーマ、マイグレーション、設定キー、定数表、フィクスチャなど、コードと歩調を合わせて動くべきものが動いていない。
+     - **片側だけの経路** — 書き込み経路は直したが読み込み経路は直していない、またはその逆。シリアライズ／デシリアライズ、エンコード／デコード、追加／削除も同様。
+     - **ドキュメントのずれ** — README、コメント、あるいは別のタスクセットの `usecases.md` が、まだ古い振る舞いを記述している。
+   - **層では届かない問いを 1 つ尋ねる。** ライトを含むすべての深さで: *改訂後のユースケース一覧は全体として、報告された症状を実際に解決しているか？* 3 つの層は改訂が完全で整合しているかを測りますが、どれも狙いが正しいかどうかはチェックしません。差分が内部的には完璧でありながら、報告されたバグがそのまま残ることはありえます。
+     - 回答は次の 2 つの形式のいずれかで必須です。`resolves`（症状から原因、ユースケース、その期待結果に至る連鎖とともに）か、症状が求めているのにどのユースケースも満たしていないものの記述です。
+     - `does not resolve` の判定は、作業を編集作業ではなく手順 3 か手順 4 に差し戻します。AskUserQuestion でユーザーに持ち込んでください。
+   - **報告の形式を指定する。**
+     - 最初に層ごとの網羅状況の行: 第 1 層がいくつのユースケースを比較したか、第 2 層が記録された集合のうちいくつのファイルを調べたか、第 3 層がどの漏れタイプを確認したか。これが短い報告に信頼性を与えます。40 ファイルを調べたうえでの 3 つの指摘は強い結果ですが、網羅状況の行のない 3 つの指摘はやるべきことをやっていません。
+     - 次に、順位付けした指摘。それぞれに、重大度（`blocker` / `should-fix` / `nit`）、層、該当するファイルまたは `UC-nn`、現在の仕様のまま修正した後もなお間違ったまま残る具体的なもの、それを防ぐ 1 つの編集を付けます。
+     - 最後に、解決についての判定。
+     - **徹底的に集約する — 欠けている編集ごとに 1 つの指摘。** 1 つの変更で一緒に解決する指摘は 1 つの指摘です。2 つの指摘が同じ編集に帰着するなら、その報告は不正な形式です。
+     - コードベースについての推測に基づく指摘には、未検証であることを明記させます。レビュアーはどのファイルも編集してはいけません。
+   - **指摘は自分で選別する。まとめてすべて適用しない。** それぞれについて: 間違っている、または意図的に範囲外 → 捨てて、手順 9 のために 1 行の理由を残す。新たな決定なしに塞げる本物の穴 → `usecases.md` を修正するか、計画の `files` リストに含めるべきファイルとして記録する。決定が必要な本物の穴 → AskUserQuestion とともに手順 3 に戻る。
+   - **1 度だけ再度呼び出す（フルの場合のみ）。** 改訂が大きく変わった場合（新しいユースケース、または期待結果の変更）です。2 回目の実行には、改訂後の文書から層を導き直すよう伝えてください。追加のラウンドは 1 回が上限です。
+   - レビューは成果物の一部ではありません。指摘の記録や「レビュー担当」の行は `usecases.md` に入れません。
 
-8. **Set the verification contract**
-   - `plan.md` will ask the user how to verify. Fix mode fixes one part of that answer in advance, and it is not negotiable: **every plan must first add a test that fails for the reported symptom, and pass only once it goes green.** Neither the layered review nor any amount of grepping proves the fix is complete; a regression test is the only thing here that proves anything, and it is what stops the same bug returning through a later refactor.
-   - Where the symptom genuinely cannot be captured by an automated test, say so explicitly and record the manual reproduction steps in its place. Do not let that be the default.
-   - Carry two more things forward for `plan.md` to fold into the plans:
-     - Every "in scope, unchanged" use case from step 5 has to be re-verified, even though the document did not change for it.
-     - Every file a layer-2 or layer-3 finding landed on has to appear in some plan's `files` list, or be explicitly recorded as deliberately excluded. This is the mechanism that carries the review's result into execution instead of leaving it in the conversation.
+8. **検証の約束事を定める**
+   - `plan.md` は検証方法をユーザーに尋ねます。修正モードはその回答の一部をあらかじめ固定しており、それは交渉の余地がありません。**すべての計画は、報告された症状で失敗するテストを最初に追加し、そのテストが通って初めて合格とする。** 層別のレビューも、どれだけの grep も、修正が完全であることを証明しません。ここで何かを証明するのは回帰テストだけであり、後のリファクタリングで同じバグが戻ってくるのを防ぐのもそれです。
+   - 症状をどうしても自動テストで捉えられない場合は、その旨を明示し、代わりに手動での再現手順を記録します。それを既定にしないでください。
+   - さらに 2 つを `plan.md` に引き継ぎ、計画に反映させます。
+     - 手順 5 の「範囲内・変更なし」のユースケースはすべて、文書が変わっていなくても再検証しなければならない。
+     - 第 2 層または第 3 層の指摘が及んだすべてのファイルは、いずれかの計画の `files` リストに含まれるか、意図的に除外したと明示的に記録されなければならない。これが、レビューの結果を会話の中に置き去りにせず、実行に持ち込むための仕組みです。
 
-9. **Closing**
-   - Show the user the path of the revised document, the classification from step 3, the root cause, and the use-case diff as applied.
-   - Report the review outcome in a few lines, naming the depth that ran: the coverage line, what changed the document or the file scope, and what you dropped and why. If it was skipped or run Light, state plainly what has not been checked, and that either depth can still be run on the document as it stands. A finding you rejected is only actually rejected once the user has seen it.
-   - State the task-set directory explicitly. `plan.md` reuses this exact directory and appends to its `before/` — it does not create a new one.
+9. **締めくくり**
+   - 改訂した文書のパス、手順 3 の分類、根本原因、適用したユースケースの差分をユーザーに示します。
+   - レビューの結果を、実行した深さを明記して数行で報告します。網羅状況の行、文書やファイル範囲を変えたもの、捨てたものとその理由。スキップした場合やライトで実行した場合は、何がチェックされていないかを率直に述べ、いずれの深さも現状の文書に対して後から実行できることを伝えてください。あなたが却下した指摘は、ユーザーがそれを見て初めて本当に却下されたことになります。
+   - タスクセットディレクトリを明示します。`plan.md` はまさにこのディレクトリを再利用してその `before/` に追記し、新しいディレクトリは作りません。

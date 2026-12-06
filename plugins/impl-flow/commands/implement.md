@@ -1,80 +1,80 @@
 ---
-description: Execute the pending implementation plans in a task-set directory. The main session acts as leader and dispatches each plan to an implementation subagent sized to that plan's declared complexity, running independent plans in parallel within a single branch (Phase 3 of impl-flow: design -> plan -> implement)
-argument-hint: [task-set directory, e.g. tasks/20260802-my-feature]
+description: タスクセットディレクトリ内の保留中の実装計画を実行する。メインセッションがリーダーとなり、各計画を、その計画で宣言された複雑度に応じた実装サブエージェントに割り当て、独立した計画は単一ブランチ上で並行実行する（impl-flow の第 3 フェーズ: design -> plan -> implement）
+argument-hint: [タスクセットディレクトリ。例: tasks/20260802-my-feature]
 effort: medium
 disable-model-invocation: true
 ---
 
 # impl-flow: implement
 
-You are about to act as the leader of the "implementation & verification" phase, executing the plans still pending in a task-set directory's `before/` folder. Actual code changes must always be made by subagents — do not edit code directly yourself. Focus on reading the plans, deciding execution order, dispatching subagents, committing, moving completed plans to `after/`, and aggregating results.
+これから「実装と検証」フェーズのリーダーとして、タスクセットディレクトリの `before/` フォルダにまだ残っている計画を実行します。実際のコード変更は必ずサブエージェントに行わせてください。自分でコードを直接編集してはいけません。計画を読む、実行順を決める、サブエージェントを呼び出す、コミットする、完了した計画を `after/` に移す、結果を集約する、ということに集中してください。
 
-This command deliberately runs the leader at `medium` effort: the leader's job here is orchestration, not design. The reasoning depth for the actual code changes comes from the implementation subagents, whose own frontmatter `effort` overrides the session level.
+このコマンドは意図的にリーダーを effort `medium` で実行します。ここでのリーダーの仕事は設計ではなくオーケストレーションです。実際のコード変更に必要な推論の深さは実装サブエージェントから来ます。サブエージェント自身の frontmatter の `effort` がセッションのレベルより優先されるためです。
 
-All work happens directly on the current branch, in the current working tree — there is no branch-per-plan and no merging. Parallelism here means multiple plans get *implemented and verified* concurrently, not that git history forks and rejoins.
+すべての作業は、現在のブランチ上、現在の作業ツリーで直接行います。計画ごとのブランチもマージもありません。ここでの並行とは、複数の計画が同時に *実装・検証* されることであって、git の履歴が分岐して合流することではありません。
 
-## Steps
+## 手順
 
-1. **Identify the task-set directory**
-   - If `$ARGUMENTS` is given, use it.
-   - If not, look under the task directory (default `tasks`) for task-set directories that have pending plans in `before/`, and let the user pick if there are multiple candidates.
-   - If `before/` is empty, tell the user this task set has nothing left to implement (everything is already in `after/`) and stop.
+1. **タスクセットディレクトリを特定する**
+   - `$ARGUMENTS` が与えられていれば、それを使います。
+   - なければ、タスクディレクトリ（既定は `tasks`）以下で `before/` に保留中の計画があるタスクセットディレクトリを探し、候補が複数あればユーザーに選んでもらいます。
+   - `before/` が空なら、このタスクセットにはもう実装するものがない（すべて `after/` にある）ことをユーザーに伝えて止まります。
 
-2. **Read the plans and check for dependency cycles**
-   - Read every `{seq}-{title}.md` file in `{task-set directory}/before/`, in `seq` order.
-   - Parse each plan's structured header (`depends_on`, `files`, `complexity`) — do not rely on guessing these from prose.
-   - Build the dependency graph from `depends_on`. If it contains a cycle, stop immediately, report exactly which plans are involved, and do not batch or execute anything until the user resolves it.
+2. **計画を読み、依存関係の循環を確認する**
+   - `{タスクセットディレクトリ}/before/` 内のすべての `{seq}-{title}.md` ファイルを `seq` の順に読みます。
+   - 各計画の構造化ヘッダー（`depends_on`、`files`、`complexity`）を解析します。本文から推測してはいけません。
+   - `depends_on` から依存グラフを作ります。循環があれば直ちに止まり、どの計画が関わっているかを正確に報告し、ユーザーが解決するまで何もバッチ化・実行しないでください。
 
-3. **Design the execution batches**
-   - Split the plans into batches (execution groups) using these criteria:
-     - Plans with a dependency relationship must run in order: a later batch only starts once the batch containing its dependency has completed.
-     - Even without a dependency relationship, **do not run two plans in the same batch in parallel if their declared `files` overlap** (this risks mixing up changes at commit time).
-     - Plans with no dependency relationship and no overlap in `files` may run in parallel within the same batch, provided their verification steps either do not interfere with each other or can be verified together.
-     - When in doubt, default to the safe option (sequential execution).
-   - Report the batching result (which plan is in which batch, parallel or sequential, why, and which subagent each plan will be dispatched to per step 4) to the user as an informational summary, then proceed — this is not a confirmation gate; the design/plan phases already established what should be built, so do not block execution waiting for approval here.
+3. **実行バッチを設計する**
+   - 次の基準で計画をバッチ（実行グループ）に分けます。
+     - 依存関係のある計画は順番に実行しなければなりません。後のバッチは、その依存先を含むバッチが完了してから開始します。
+     - 依存関係がなくても、**宣言された `files` が重なる 2 つの計画を同じバッチで並行実行してはいけません**（コミット時に変更が混ざる危険があります）。
+     - 依存関係がなく `files` も重ならない計画は、検証手順が互いに干渉しないか、まとめて検証できるなら、同じバッチ内で並行実行して構いません。
+     - 迷ったら安全な選択肢（逐次実行）を既定にします。
+   - バッチ分けの結果（どの計画がどのバッチか、並行か逐次か、その理由、手順 4 に従って各計画をどのサブエージェントに割り当てるか）を情報としてユーザーに報告し、そのまま先に進みます。これは確認のための関門ではありません。何を作るべきかは設計・計画フェーズですでに確定しているので、ここで承認待ちのために実行を止めないでください。
 
-4. **Pick the implementation subagent for each plan**
-   - Each plan's declared `complexity` selects which subagent implements it. The Agent tool has no per-call effort parameter, so the effort level comes from these subagent definitions, which ship with this plugin:
+4. **各計画の実装サブエージェントを選ぶ**
+   - 各計画で宣言された `complexity` によって、どのサブエージェントが実装するかが決まります。Agent ツールには呼び出しごとの effort パラメータがないため、effort レベルはこのプラグインに同梱された次のサブエージェント定義から決まります。
 
-     | `complexity` | `subagent_type` | Model / effort |
+     | `complexity` | `subagent_type` | モデル / effort |
      | :-- | :-- | :-- |
      | `low` | `impl-flow:implementer-light` | sonnet, `medium` |
      | `medium` | `impl-flow:implementer-standard` | sonnet, `high` |
      | `high` | `impl-flow:implementer-deep` | opus, `xhigh` |
 
-   - **Do not pass `model` on these dispatches** — it would override the model the subagent definition already pairs with its effort level.
-   - If a plan has no `complexity` field, or an unrecognized value, treat it as `medium` and say so in the batching report rather than failing.
-   - You may raise a plan one level above its declared complexity if you have a concrete reason from reading the plan (for example, it is a retry of a plan that already failed once). Say why in the report. Never lower a declared complexity.
+   - **これらの呼び出しで `model` を渡さないでください。** サブエージェント定義が effort レベルと組み合わせているモデルを上書きしてしまいます。
+   - 計画に `complexity` フィールドがない、または認識できない値の場合は、失敗にせず `medium` として扱い、バッチ分けの報告でその旨を伝えます。
+   - 計画を読んだうえで具体的な理由がある場合（例: すでに 1 度失敗した計画の再試行である）は、宣言された複雑度より 1 段階上げても構いません。その理由を報告で述べてください。宣言された複雑度を下げてはいけません。
 
-5. **Execute each batch**
-   - Process batches in list order, sequentially. Only run the parallel path below when a batch contains more than one plan.
+5. **各バッチを実行する**
+   - バッチはリストの順に、逐次処理します。下記の並行実行の手順を使うのは、バッチに複数の計画が含まれる場合だけです。
 
-   ### Parallel execution (batch contains multiple plans)
+   ### 並行実行（バッチに複数の計画が含まれる場合）
 
-   - Call the Agent tool once per plan, all within a single message (so they run concurrently), each with the `subagent_type` chosen in step 4. Pass the full text of the corresponding plan file as the prompt. The subagents already carry the standing rules below in their own definitions, but restate them in the prompt so they survive regardless of which subagent was chosen:
-     - Implement exactly per the plan, then run the verification it describes.
-     - **Do not touch any file outside the plan's declared `files` list.** If the work turns out to require touching an undeclared file, stop without writing anything further and report that instead of proceeding.
-     - **Do not run `git add` or `git commit` yourself.** Report back which files you changed and a suggested commit message; the leader will commit.
-   - Wait for every agent in the batch to finish (this is a barrier).
-   - For each plan in the batch, **in ascending `seq` order**, one at a time: stage exactly the files that agent reported changing and commit them (`git add <files> && git commit -m "..."`). Committing one at a time, strictly sequentially, is what keeps concurrent implementation safe without needing branch isolation — never stage or commit for two plans at once.
-   - For each plan that committed successfully, move its file from `before/{seq}-{title}.md` to `after/{seq}-{title}.md`.
-   - After all commits in the batch have landed, **always run one consolidated verification pass** on the resulting state (e.g. re-run the test suite), even if each plan verified individually — two plans with non-overlapping files can still be semantically coupled, and this is what catches that. Report the result; do not silently assume success just because the individual verifications passed.
+   - 計画ごとに 1 回ずつ、すべて単一のメッセージ内で（同時に実行されるように）Agent ツールを呼び出し、それぞれ手順 4 で選んだ `subagent_type` を指定します。プロンプトとして対応する計画ファイルの全文を渡します。サブエージェントは下記の常設ルールを自身の定義にすでに持っていますが、どのサブエージェントが選ばれても確実に効くよう、プロンプトでも改めて述べてください。
+     - 計画どおりに正確に実装し、計画に記された検証を実行すること。
+     - **計画で宣言された `files` リスト以外のファイルには触れないこと。** 宣言されていないファイルに触れる必要があると判明したら、それ以上何も書き込まずに止まり、先に進む代わりにその旨を報告すること。
+     - **`git add` や `git commit` を自分で実行しないこと。** 変更したファイルとコミットメッセージの提案を報告すること。コミットはリーダーが行う。
+   - バッチ内のすべてのエージェントが終わるのを待ちます（これはバリアです）。
+   - バッチ内の各計画について、**`seq` の昇順に**、1 つずつ、そのエージェントが変更したと報告したファイルだけをステージしてコミットします（`git add <files> && git commit -m "..."`）。1 つずつ厳密に逐次コミットすることが、ブランチを分けずに並行実装を安全に保つ仕組みです。2 つの計画のステージやコミットを同時に行ってはいけません。
+   - コミットに成功した各計画について、そのファイルを `before/{seq}-{title}.md` から `after/{seq}-{title}.md` に移動します。
+   - バッチ内のすべてのコミットが終わったら、個々の計画がそれぞれ検証済みであっても、**必ず結果の状態に対して 1 回まとめて検証を実行します**（例: テストスイートを再実行する）。`files` が重ならない 2 つの計画でも意味的に結合していることがあり、それを捕まえるのがこの検証です。結果を報告してください。個々の検証が通ったからといって、黙って成功とみなしてはいけません。
 
-   ### Sequential execution (batch contains exactly one plan)
+   ### 逐次実行（バッチに計画がちょうど 1 つの場合）
 
-   - Call the Agent tool once, with the `subagent_type` chosen in step 4. Give it the same instructions as above (stay within declared `files`, do not commit, report changed files + suggested message).
-   - If verification fails, do not stage or commit anything for this plan — leave the working tree changes in place for inspection and report the failure, exactly as in the parallel path.
-   - On success, stage and commit as above, then move the plan file from `before/` to `after/`.
+   - 手順 4 で選んだ `subagent_type` で Agent ツールを 1 回呼び出します。上記と同じ指示（宣言された `files` の範囲内に留まる、コミットしない、変更したファイルとメッセージの提案を報告する）を与えます。
+   - 検証が失敗したら、この計画については何もステージ・コミットしないでください。作業ツリーの変更は調査のためにそのまま残し、並行実行の場合とまったく同じように失敗を報告します。
+   - 成功したら、上記と同じようにステージしてコミットし、計画ファイルを `before/` から `after/` に移動します。
 
-   ### Handling failures
+   ### 失敗の扱い
 
-   - A plan whose implementation or verification fails must not be committed. Leave its changes in the working tree (or ask the user before discarding them) and leave its file in `before/`, and record the failure clearly.
-   - If a later batch depends on the failed plan, stop there and report it. If there are independent plans that don't depend on it, they may continue.
+   - 実装または検証に失敗した計画はコミットしてはいけません。その変更は作業ツリーに残し（破棄する場合は先にユーザーに確認し）、そのファイルは `before/` に残して、失敗をはっきり記録します。
+   - 後のバッチが失敗した計画に依存している場合は、そこで止まって報告します。それに依存しない独立した計画があれば、続けて構いません。
 
-6. **Final report**
-   - After all batches finish, report to the user:
-     - The list of commits created (plan seq, commit hash, commit message)
-     - The verification result for each plan, plus the result of any consolidated post-batch verification
-     - Which subagent each plan ran on, so a plan whose `complexity` was clearly mis-rated can be corrected before it is retried
-     - How many plans are now in `after/` versus still remaining in `before/`
-     - Any failed or incomplete plans, along with recommended next actions (plans left in `before/` can simply be retried with `/impl-flow:implement {task-set directory}` again later)
+6. **最終報告**
+   - すべてのバッチが終わったら、ユーザーに次を報告します。
+     - 作成したコミットの一覧（計画の seq、コミットハッシュ、コミットメッセージ）
+     - 各計画の検証結果と、バッチ後にまとめて行った検証の結果
+     - 各計画がどのサブエージェントで実行されたか（`complexity` の評価が明らかに誤っていた計画を、再試行の前に修正できるように）
+     - `after/` に移った計画の数と、`before/` にまだ残っている計画の数
+     - 失敗した、または未完了の計画と、推奨する次の行動（`before/` に残った計画は、後で `/impl-flow:implement {タスクセットディレクトリ}` を再実行するだけで再試行できる）
