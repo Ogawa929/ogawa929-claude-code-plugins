@@ -1,0 +1,9 @@
+{
+  "name": "screen-recorder",
+  "version": "0.1.0",
+  "description": "ブラウザの Screen Capture API と MediaRecorder を使う自己完結型の HTML ページで、画面全体・ウィンドウ・ブラウザのタブを .webm ファイルに録画します。MediaRecorder は録画中にしか圧縮しないため、ファイルサイズは録画前に品質プリセット（解像度の上限・フレームレート・ビットレート）か、ページ内で説明しているカスタム設定で決めます。macOS・Linux・Windows・WSL でページを開く起動スクリプトと、ほかのマシンやリモート環境での開き方のガイドを同梱しています。",
+  "author": {
+    "name": "Teruyoshi Ogawa"
+  },
+  "license": "MIT"
+}
