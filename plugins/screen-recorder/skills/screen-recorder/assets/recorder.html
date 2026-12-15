@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Recorder</title>
+<!--
+  Screen Recorder — a self-contained page that records the screen, a window or a tab
+  with the browser's Screen Capture API (getDisplayMedia) and MediaRecorder, and saves
+  the result as a .webm file. Nothing is uploaded: the recording never leaves the browser.
+
+  MediaRecorder compresses only while recording, at settings fixed beforehand, and this
+  page does not re-encode afterwards: file size is controlled up front by the quality
+  preset (resolution cap, frame rate and target bitrate).
+
+  Needs a secure context: open it as a file (file://), from http://localhost, or over https.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --text: #1c2230;
+    --muted: #5e6777;
+    --line: #dde2ea;
+    --accent: #2563eb;
+    --accent-soft: #e8efff;
+    --rec: #dc3545;
+    --rec-soft: #fdecee;
+    --pause: #c98a00;
+    --ok: #1f8f52;
+    --ok-soft: #e6f6ed;
+    --warn: #8a5a00;
+    --warn-soft: #fff5df;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #13151a;
+      --panel: #1c1f26;
+      --text: #e6e8ed;
+      --muted: #9aa3b2;
+      --line: #2d323c;
+      --accent: #6d9bff;
+      --accent-soft: #1d2741;
+      --rec: #ff5c66;
+      --rec-soft: #3b1d21;
+      --pause: #f0b429;
+      --ok: #4cc38a;
+      --ok-soft: #16301f;
+      --warn: #f1c36b;
+      --warn-soft: #362b12;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  }
+  main { max-width: 780px; margin: 32px auto; padding: 0 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.recording { background: var(--rec); animation: pulse 1.2s ease-in-out infinite; }
+  .dot.paused { background: var(--pause); }
+  .dot.done { background: var(--ok); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .status { font-size: 13px; padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .status.recording { background: var(--rec-soft); color: var(--rec); }
+  .status.paused { background: var(--warn-soft); color: var(--warn); }
+  .status.done { background: var(--ok-soft); color: var(--ok); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  h2 { font-size: 13px; margin: 0 0 12px; color: var(--muted); font-weight: 600; letter-spacing: .03em; }
+  h2 + .group { margin-top: 0; }
+  .group + .group { margin-top: 20px; }
+
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 640px) { .presets { grid-template-columns: repeat(2, 1fr); } }
+  .preset { position: relative; }
+  .preset input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .preset label { display: block; height: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .preset label:hover { border-color: var(--accent); }
+  .preset input:checked + label { border-color: var(--accent); background: var(--accent-soft); }
+  .preset input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .preset input:disabled + label { cursor: not-allowed; opacity: .55; }
+  .preset .name { font-weight: 600; }
+  .preset .use { font-size: 12px; color: var(--muted); }
+  .preset .spec { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .preset .size { font-size: 14px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .summary { margin-top: 12px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .summary strong { color: var(--text); }
+
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  summary { cursor: pointer; font-size: 14px; color: var(--accent); }
+  .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .settings { margin-top: 8px; }
+  .setting { display: grid; grid-template-columns: 210px 1fr; gap: 8px 20px; align-items: start; padding: 14px 0; border-bottom: 1px dashed var(--line); }
+  .setting:last-child { border-bottom: 0; }
+  @media (max-width: 640px) { .setting { grid-template-columns: 1fr; } }
+  .desc { font-size: 13px; color: var(--muted); }
+  .desc p { margin: 0; }
+  .guide { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; color: var(--text); }
+  .guide li { display: grid; grid-template-columns: 9.5em 1fr; gap: 0 10px; }
+  .guide b { font-weight: 600; }
+  .calc { font-size: 12.5px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; white-space: pre-line; }
+  table.rates { width: 100%; border-collapse: collapse; margin-top: 8px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .rates th, .rates td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .rates th { font-weight: 600; color: var(--muted); font-size: 12px; }
+  .rates td.num { text-align: right; white-space: nowrap; }
+  .rates tbody tr { cursor: pointer; }
+  .rates tbody tr:hover, .rates tbody tr:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
+  .rates tbody tr.current { background: var(--accent-soft); }
+  .rates tbody tr.current td:first-child { color: var(--accent); font-weight: 600; }
+  .desc .note { margin-top: 6px; }
+  select, input[type="number"], input[type="text"] {
+    width: 100%; font: inherit; color: inherit; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+  }
+  select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  .checks label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .checks input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 10px; padding: 10px 18px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.record { background: var(--rec); border-color: var(--rec); color: #fff; padding: 12px 24px; font-size: 16px; display: inline-flex; align-items: center; gap: 10px; }
+  button.record::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  button.record:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--rec); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+
+  .live { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; }
+  .timer { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .stats div span { color: var(--muted); margin-right: 6px; }
+  video { display: block; width: 100%; max-height: 420px; background: #000; border-radius: 8px; margin-top: 14px; }
+  #preview { max-height: 260px; }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .meta span { color: var(--muted); margin-right: 6px; }
+  .filename { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
+  .filename input { flex: 1; }
+  .filename .ext { color: var(--muted); }
+
+  .messages:empty { display: none; }
+  .messages { margin-bottom: 16px; display: grid; gap: 8px; }
+  .msg { border-radius: 10px; padding: 10px 14px; font-size: 14px; border: 1px solid transparent; }
+  .msg.error { background: var(--rec-soft); color: var(--rec); border-color: color-mix(in srgb, var(--rec) 30%, transparent); }
+  .msg.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+  .msg.info { background: var(--accent-soft); color: var(--accent); }
+
+  footer { font-size: 12.5px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span class="dot" id="dot"></span><span data-i18n="title">Screen Recorder</span></h1>
+    <span class="status" id="status"></span>
+  </header>
+
+  <div class="messages" id="messages" role="status" aria-live="polite"></div>
+
+  <!-- Settings -->
+  <section class="panel" id="setupPanel">
+    <div class="group">
+      <h2 data-i18n="quality"></h2>
+      <div class="presets" id="presets" role="radiogroup"></div>
+      <div class="summary" id="summary"></div>
+      <p class="hint" data-i18n="estimateHint"></p>
+
+      <details id="advanced">
+        <summary data-i18n="advanced"></summary>
+        <p class="hint" data-i18n="advancedIntro"></p>
+        <div class="settings">
+          <div class="setting">
+            <div class="field">
+              <label for="maxHeight" data-i18n="maxRes"></label>
+              <select id="maxHeight">
+                <option value="720">1280 × 720 (720p)</option>
+                <option value="1080">1920 × 1080 (1080p)</option>
+                <option value="1440">2560 × 1440 (1440p)</option>
+                <option value="0" data-i18n="native"></option>
+              </select>
+            </div>
+            <div class="desc">
+              <p data-i18n="maxRes.desc"></p>
+              <ul class="guide" data-guide="maxRes"></ul>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="field">
+              <label for="fps" data-i18n="fps"></label>
+              <select id="fps">
+                <option value="5">5 fps</option>
+                <option value="10">10 fps</option>
+                <option value="15">15 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+                <option value="60">60 fps</option>
+              </select>
+            </div>
+            <div class="desc">
+              <p data-i18n="fps.desc"></p>
+              <ul class="guide" data-guide="fps"></ul>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="field">
+              <label for="videoKbps" data-i18n="videoKbps"></label>
+              <input type="number" id="videoKbps" min="100" max="20000" step="100">
+              <div class="calc" id="videoCalc"></div>
+            </div>
+            <div class="desc">
+              <p data-i18n="videoKbps.desc"></p>
+              <table class="rates">
+                <thead><tr><th data-i18n="rates.bitrate"></th><th class="num" data-i18n="rates.perMin"></th><th class="num" data-i18n="rates.per10"></th><th data-i18n="rates.use"></th></tr></thead>
+                <tbody id="rateRows"></tbody>
+              </table>
+              <p class="note" data-i18n="rates.note"></p>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="field">
+              <label for="audioKbps" data-i18n="audioKbps"></label>
+              <select id="audioKbps">
+                <option value="48">48 kbps</option>
+                <option value="64">64 kbps</option>
+                <option value="96">96 kbps</option>
+                <option value="128">128 kbps</option>
+                <option value="160">160 kbps</option>
+                <option value="192">192 kbps</option>
+              </select>
+            </div>
+            <div class="desc">
+              <p data-i18n="audioKbps.desc"></p>
+              <ul class="guide" data-guide="audioKbps"></ul>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="field">
+              <label for="codec" data-i18n="codec"></label>
+              <select id="codec"></select>
+            </div>
+            <div class="desc">
+              <p data-i18n="codec.desc"></p>
+              <ul class="guide" data-guide="codec"></ul>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="group">
+      <h2 data-i18n="audio"></h2>
+      <div class="checks">
+        <label><input type="checkbox" id="systemAudio"> <span data-i18n="systemAudio"></span></label>
+        <label><input type="checkbox" id="mic"> <span data-i18n="mic"></span></label>
+      </div>
+      <p class="hint" data-i18n="audioHint"></p>
+    </div>
+
+    <div class="group">
+      <div class="actions">
+        <button class="record" id="startBtn" data-i18n="start"></button>
+      </div>
+      <p class="hint" data-i18n="startHint"></p>
+    </div>
+  </section>
+
+  <!-- Recording -->
+  <section class="panel" id="recordPanel" hidden>
+    <div class="live">
+      <div class="timer" id="timer">00:00</div>
+      <div class="stats">
+        <div><span data-i18n="size"></span><b id="liveSize">0 KB</b></div>
+        <div><span data-i18n="pace"></span><b id="livePace">—</b></div>
+        <div><span data-i18n="source"></span><b id="liveSource">—</b></div>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:14px">
+      <button id="pauseBtn" data-i18n="pause"></button>
+      <button class="primary" id="stopBtn" data-i18n="stop"></button>
+      <label class="checks" style="margin-left:auto"><input type="checkbox" id="showPreview" checked> <span data-i18n="preview"></span></label>
+    </div>
+    <p class="hint" data-i18n="stopHint"></p>
+    <video id="preview" muted playsinline></video>
+  </section>
+
+  <!-- Result -->
+  <section class="panel" id="resultPanel" hidden>
+    <h2 data-i18n="result"></h2>
+    <video id="playback" controls playsinline></video>
+    <div class="meta">
+      <div><span data-i18n="duration"></span><b id="resDuration">—</b></div>
+      <div><span data-i18n="size"></span><b id="resSize">—</b></div>
+      <div><span data-i18n="resolution"></span><b id="resResolution">—</b></div>
+      <div><span data-i18n="codec"></span><b id="resCodec">—</b></div>
+    </div>
+    <div class="filename">
+      <label for="fileName" data-i18n="fileName" style="white-space:nowrap"></label>
+      <input type="text" id="fileName" spellcheck="false">
+      <span class="ext">.webm</span>
+    </div>
+    <div class="actions" style="margin-top:14px">
+      <button class="primary" id="saveAsBtn" data-i18n="saveAs"></button>
+      <button id="downloadBtn" data-i18n="download"></button>
+      <button id="newBtn" data-i18n="newRec" style="margin-left:auto"></button>
+    </div>
+    <p class="hint" id="saveHint"></p>
+  </section>
+
+  <footer data-i18n="privacy"></footer>
+</main>
+
+<script>
+'use strict';
+
+/* ---------------------------------------------------------------------------
+ * Quality presets. File size ≈ (video + audio bitrate) × duration; the
+ * bitrate is the encoder's target, so mostly static screens come out smaller.
+ * maxHeight 0 = capture at the source's native resolution.
+ * ------------------------------------------------------------------------- */
+const PRESETS = {
+  low:      { maxHeight: 720,  fps: 15, videoKbps: 500,  audioKbps: 64 },
+  standard: { maxHeight: 1080, fps: 30, videoKbps: 1500, audioKbps: 96 },
+  high:     { maxHeight: 1080, fps: 30, videoKbps: 4000, audioKbps: 128 },
+  max:      { maxHeight: 0,    fps: 60, videoKbps: 8000, audioKbps: 160 },
+};
+const DEFAULTS = { preset: 'low', ...PRESETS.low, codec: 'auto', systemAudio: true, mic: false };
+const STORAGE_KEY = 'screen-recorder.settings.v1';
+const CODECS = [
+  { key: 'vp9', label: 'VP9', names: ['vp9'] },
+  { key: 'vp8', label: 'VP8', names: ['vp8'] },
+  { key: 'av1', label: 'AV1', names: ['av1', 'av01'] },
+];
+
+/* ---------------------------------------------------------------------------
+ * Strings (Japanese when the browser language is Japanese, English otherwise)
+ * ------------------------------------------------------------------------- */
+const I18N = {
+  ja: {
+    title: '画面録画',
+    'status.idle': '待機中', 'status.recording': '録画中', 'status.paused': '一時停止中',
+    'status.processing': '処理中…', 'status.done': '録画完了',
+    quality: '品質（ファイルサイズ）',
+    'preset.low': '低', 'preset.low.use': '軽く共有したいとき',
+    'preset.standard': '標準', 'preset.standard.use': '操作説明・レビュー向け',
+    'preset.high': '高', 'preset.high.use': '細かい文字もくっきり',
+    'preset.max': '最高', 'preset.max.use': '滑らかな動き・高精細',
+    'preset.custom': 'カスタム',
+    perMin: '約 {0}/分',
+    summary: '{0}：最大 {1} · {2} fps · 映像 {3}{4} → <strong>約 {5}/分</strong>（10分で約 {6}・目安）',
+    summaryAudio: ' · 音声 {0}',
+    estimateHint: '目安はビットレートからの計算値です。実際のサイズは画面の動きで変わり、静かな画面では小さく、動画再生のような激しい動きでは目安を超えることがあります。録画中は「ペース」に実際の値が表示されます。',
+    advanced: '詳細設定',
+    maxRes: '解像度の上限', native: '元の解像度（上限なし）', nativeShort: '元の解像度', fps: 'フレームレート',
+    videoKbps: '映像ビットレート（kbps）', audioKbps: '音声ビットレート', codec: 'コーデック', 'codec.auto': '自動',
+    advancedIntro: '値を変えるとカスタム設定になります。ファイルサイズをほぼ決めるのは「映像ビットレート」です。解像度・フレームレート・コーデックは、主にそのサイズの中での画質（文字の読みやすさ・動きの滑らかさ）に効きます。',
+    'maxRes.desc': '画面をこの大きさ以下に縮小して録画します。ビットレートが同じなら、解像度を下げるほど1画素に使えるデータが増えて映像がきれいになり、静かな画面ではファイルも小さくなります。上げると細かい文字まで写りますが、同じ画質を保つにはビットレートも上げる必要があります。',
+    'fps.desc': '1秒あたりのコマ数です。下げると動きはカクカクしますが、1コマに使えるデータが増えて画質が上がり、動きの多い画面ではファイルも小さくなります。止まった画面ではほとんど差が出ません。',
+    'videoKbps.desc': 'ファイルサイズを最も直接決める値で、1秒あたりに使うデータ量の目標です（1 Mbps = 1000 kbps ≈ 7.5 MB/分）。足りないと、画面が動いた瞬間にぼやけやブロック状のノイズが出ます。目標値なので、静かな画面では下回り、激しい動きでは少し上回ることがあります。表の行をクリックするとその値を設定できます。',
+    videoCalc: 'この値だと（映像のみ）\n1分：約 {0}\n10分：約 {1}',
+    'rates.bitrate': '映像ビットレート', 'rates.perMin': '1分', 'rates.per10': '10分', 'rates.use': '向いている内容',
+    'rates.note': '映像だけの目安です。音声を録る場合は、64 kbps で1分あたり約 0.5 MB 増えます。',
+    'audioKbps.desc': '音声のデータ量です。映像に比べるとサイズへの影響は小さく、64 kbps で約 0.5 MB/分です。音声を録らないときは使われません。',
+    'codec.desc': '映像の圧縮方式です。ビットレートが同じならファイルサイズはほぼ変わらず、変わるのは画質と CPU 負荷です。効率の良い方式ほど、同じ画質のままビットレートを下げられます。',
+    audio: '音声', systemAudio: '画面・タブの音声', mic: 'マイク',
+    audioHint: '画面・タブの音声は、共有ダイアログで「音声を共有」にチェックしたときだけ録音されます（対応状況はブラウザと OS によります）。',
+    start: '録画を開始',
+    startHint: 'ボタンを押すとブラウザの共有ダイアログが開きます。画面全体・ウィンドウ・タブのいずれかを選んでください。',
+    size: 'サイズ', pace: 'ペース', source: '撮影範囲',
+    pause: '一時停止', resume: '再開', stop: '停止して完了', preview: 'プレビュー',
+    stopHint: 'ブラウザに表示される「共有を停止」でも録画を終了できます。録画中はこのタブを閉じないでください。',
+    result: '録画結果', duration: '長さ', resolution: '解像度', fileName: 'ファイル名',
+    saveAs: '保存先を選んで保存', download: 'ダウンロード', newRec: '新しく録画',
+    saveHintPicker: '「保存先を選んで保存」は保存場所を指定できます。「ダウンロード」はブラウザのダウンロードフォルダに保存します。',
+    saveHintDownload: '「ダウンロード」でブラウザのダウンロードフォルダに保存されます。',
+    savedTo: '「{0}」として保存しました。',
+    downloaded: '「{0}」のダウンロードを開始しました。保存先はブラウザのダウンロードフォルダです。',
+    discardConfirm: '保存していない録画は破棄されます。新しく録画しますか？',
+    privacy: '録画データはこのブラウザの中だけで処理され、どこにも送信されません。',
+    'err.insecure': 'このページは安全なコンテキストで開く必要があります。ファイルとして直接開く（file://）か、http://localhost・https:// で配信してください。',
+    'err.noDisplayMedia': 'このブラウザは画面キャプチャ（getDisplayMedia）に対応していません。パソコン版の Chrome・Edge・Firefox で開いてください（スマートフォンは非対応です）。',
+    'err.noRecorder': 'このブラウザは MediaRecorder に対応していません。Chrome・Edge・Firefox で開いてください。',
+    'err.noWebm': 'このブラウザは WebM 形式での録画に対応していません（Safari など）。Chrome・Edge・Firefox で開いてください。',
+    'info.cancelled': '画面の選択がキャンセルされました。',
+    'err.start': '録画を開始できませんでした：{0}',
+    'warn.mic': 'マイクを使用できなかったため、マイク音声なしで録画しています（{0}）。',
+    'warn.noSystemAudio': '画面・タブの音声は取得されませんでした。音声も録るには共有ダイアログで「音声を共有」にチェックしてください。',
+    'err.recorder': '録画中にエラーが発生しました：{0}',
+    'warn.durationFix': '動画に再生時間の情報を書き込めませんでした。プレーヤーによってはシークできない場合があります。',
+    'err.empty': '録画データが空でした。もう一度お試しください。',
+    'err.save': '保存できませんでした：{0}',
+    'warn.resolution': '解像度の上限はブラウザによっては適用されません（実際の解像度：{0}）。ファイルサイズはビットレートで調整してください。',
+  },
+  en: {
+    title: 'Screen Recorder',
+    'status.idle': 'Ready', 'status.recording': 'Recording', 'status.paused': 'Paused',
+    'status.processing': 'Processing…', 'status.done': 'Done',
+    quality: 'Quality (file size)',
+    'preset.low': 'Low', 'preset.low.use': 'Smallest files',
+    'preset.standard': 'Standard', 'preset.standard.use': 'Walkthroughs & reviews',
+    'preset.high': 'High', 'preset.high.use': 'Crisp small text',
+    'preset.max': 'Maximum', 'preset.max.use': 'Smooth motion, full detail',
+    'preset.custom': 'Custom',
+    perMin: '≈ {0}/min',
+    summary: '{0}: up to {1} · {2} fps · video {3}{4} → <strong>≈ {5}/min</strong> (≈ {6} per 10 min, estimate)',
+    summaryAudio: ' · audio {0}',
+    estimateHint: 'The estimate is computed from the bitrate. Actual size depends on how much the screen moves: still screens come out smaller, heavy motion such as video playback can exceed it. While recording, "Rate" shows the real figure.',
+    advanced: 'Advanced settings',
+    maxRes: 'Max resolution', native: 'Native (no cap)', nativeShort: 'Native', fps: 'Frame rate',
+    videoKbps: 'Video bitrate (kbps)', audioKbps: 'Audio bitrate', codec: 'Codec', 'codec.auto': 'Auto',
+    advancedIntro: 'Changing a value switches to custom settings. Video bitrate largely decides the file size. Resolution, frame rate and codec mostly decide how good the picture looks within that size (text legibility, smooth motion).',
+    'maxRes.desc': 'The screen is scaled down to at most this size. At the same bitrate, a lower resolution leaves more data per pixel, so the picture looks cleaner, and still screens come out smaller. A higher resolution keeps fine text but needs a higher bitrate to look as good.',
+    'fps.desc': 'Frames per second. Fewer frames make motion choppier but leave more data per frame, so each frame looks better, and busy screens come out smaller. On a still screen it makes little difference.',
+    'videoKbps.desc': 'The setting that most directly decides file size: the target amount of data per second (1 Mbps = 1000 kbps ≈ 7.5 MB/min). Too little and the picture blurs or turns blocky whenever the screen moves. It is a target, so still screens come in under it and heavy motion can go slightly over. Click a row in the table to use its value.',
+    videoCalc: 'At this value (video only)\n1 min: ≈ {0}\n10 min: ≈ {1}',
+    'rates.bitrate': 'Video bitrate', 'rates.perMin': '1 min', 'rates.per10': '10 min', 'rates.use': 'Good for',
+    'rates.note': 'Video only. Recording audio adds about 0.5 MB per minute at 64 kbps.',
+    'audioKbps.desc': 'The amount of audio data. It affects size far less than video: 64 kbps is about 0.5 MB/min. Unused when no audio is recorded.',
+    'codec.desc': 'How the video is compressed. At the same bitrate the file size stays about the same; what changes is picture quality and CPU load. A more efficient codec lets you lower the bitrate and keep the same quality.',
+    audio: 'Audio', systemAudio: 'Screen / tab audio', mic: 'Microphone',
+    audioHint: 'Screen or tab audio is recorded only if you tick "Share audio" in the browser\'s sharing dialog (support depends on the browser and OS).',
+    start: 'Start recording',
+    startHint: 'The browser\'s sharing dialog opens next. Pick an entire screen, a window or a tab.',
+    size: 'Size', pace: 'Rate', source: 'Capturing',
+    pause: 'Pause', resume: 'Resume', stop: 'Stop & finish', preview: 'Preview',
+    stopHint: 'The browser\'s "Stop sharing" button also ends the recording. Keep this tab open while recording.',
+    result: 'Recording', duration: 'Length', resolution: 'Resolution', fileName: 'File name',
+    saveAs: 'Save as…', download: 'Download', newRec: 'New recording',
+    saveHintPicker: '"Save as…" lets you pick a location. "Download" saves to the browser\'s download folder.',
+    saveHintDownload: '"Download" saves to the browser\'s download folder.',
+    savedTo: 'Saved as "{0}".',
+    downloaded: 'Started downloading "{0}" to the browser\'s download folder.',
+    discardConfirm: 'The unsaved recording will be discarded. Start a new recording?',
+    privacy: 'Recordings are processed only inside this browser and are never uploaded.',
+    'err.insecure': 'This page needs a secure context. Open it directly as a file (file://), or serve it from http://localhost or https://.',
+    'err.noDisplayMedia': 'This browser does not support screen capture (getDisplayMedia). Use desktop Chrome, Edge or Firefox; phones are not supported.',
+    'err.noRecorder': 'This browser does not support MediaRecorder. Use Chrome, Edge or Firefox.',
+    'err.noWebm': 'This browser cannot record WebM video (e.g. Safari). Use Chrome, Edge or Firefox.',
+    'info.cancelled': 'Screen selection was cancelled.',
+    'err.start': 'Could not start recording: {0}',
+    'warn.mic': 'The microphone was unavailable, so recording continues without it ({0}).',
+    'warn.noSystemAudio': 'No screen or tab audio was captured. To record it, tick "Share audio" in the sharing dialog.',
+    'err.recorder': 'An error occurred while recording: {0}',
+    'warn.durationFix': 'Could not write the duration into the video; some players may not be able to seek it.',
+    'err.empty': 'The recording was empty. Please try again.',
+    'err.save': 'Could not save: {0}',
+    'warn.resolution': 'This browser did not apply the resolution cap (actual: {0}). Use the bitrate to control file size.',
+  },
+};
+// Guide values shown under each advanced setting: [term, what it suits].
+const GUIDES = {
+  ja: {
+    maxRes: [['720p', '画面の流れや操作手順を見せる（Web 画面・資料）'], ['1080p', 'コードやターミナルなど小さい文字を読ませる'], ['1440p・元の解像度', '高解像度ディスプレイの細部まで残す（ビットレートも上げる）']],
+    fps: [['5〜10 fps', 'スライドや資料の説明'], ['15 fps', 'クリック中心の操作説明'], ['30 fps', 'スクロールやマウスの動きを滑らかに'], ['60 fps', 'アニメーション・ゲーム・動画']],
+    audioKbps: [['48〜64 kbps', '話し声だけ'], ['96〜128 kbps', 'BGM や効果音を含む'], ['160 kbps 以上', '音楽が主役']],
+    codec: [['VP9（自動）', '画質と負荷のバランスが良い。迷ったらこれ'], ['VP8', '負荷が軽い。古い PC や 60 fps で映像がカクつくとき'], ['AV1', '最も効率が良く、同じ画質ならビットレートを下げられる。ただし負荷が高く、再生できるソフトも限られる']],
+    rates: [[300, '720p・動きの少ない資料'], [500, '720p の操作説明（低）'], [1000, '1080p の操作説明'], [1500, '1080p でコードもくっきり（標準）'], [4000, 'スクロールや動きが多い画面（高）'], [8000, '動画・ゲーム（最高）']],
+  },
+  en: {
+    maxRes: [['720p', 'Show the flow of a walkthrough (web pages, documents)'], ['1080p', 'Keep small text readable (code, terminals)'], ['1440p / native', 'Keep the detail of a high-resolution display (raise the bitrate too)']],
+    fps: [['5–10 fps', 'Slides and documents'], ['15 fps', 'Click-through walkthroughs'], ['30 fps', 'Smooth scrolling and mouse movement'], ['60 fps', 'Animation, games, video']],
+    audioKbps: [['48–64 kbps', 'Voice only'], ['96–128 kbps', 'Background music or sound effects'], ['160 kbps+', 'Music as the main content']],
+    codec: [['VP9 (Auto)', 'Good balance of quality and CPU load; the safe choice'], ['VP8', 'Lighter on the CPU; use it when 60 fps or an older PC stutters'], ['AV1', 'Most efficient, so a lower bitrate keeps the same quality, but heavy on the CPU and fewer players support it']],
+    rates: [[300, '720p, mostly still documents'], [500, '720p walkthroughs (Low)'], [1000, '1080p walkthroughs'], [1500, '1080p with crisp code (Standard)'], [4000, 'Lots of scrolling or motion (High)'], [8000, 'Video and games (Maximum)']],
+  },
+};
+const LANG = (navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+const guide = (key) => GUIDES[LANG][key] || GUIDES.en[key];
+function t(key, ...args) {
+  let s = (I18N[LANG][key] ?? I18N.en[key] ?? key);
+  args.forEach((a, i) => { s = s.split(`{${i}}`).join(String(a)); });
+  return s;
+}
+
+/* ---------------------------------------------------------------------------
+ * Small helpers
+ * ------------------------------------------------------------------------- */
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return `${Math.max(0, Math.round(bytes / 1024))} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+function formatMB(mb) {
+  if (mb >= 1000) return `${(mb / 1000).toFixed(1)} GB`;
+  return mb < 10 ? `${mb.toFixed(1)} MB` : `${Math.round(mb)} MB`;
+}
+function formatDuration(ms) {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function formatKbps(kbps) {
+  return kbps >= 1000 ? `${(kbps / 1000).toFixed(kbps % 1000 ? 1 : 0)}\u00a0Mbps` : `${kbps}\u00a0kbps`;
+}
+function resolutionLabel(maxHeight) {
+  return maxHeight ? `${Math.round(maxHeight * 16 / 9)}×${maxHeight}` : t('nativeShort');
+}
+function timestamp(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+function errorText(err) {
+  return err && (err.message || err.name) ? `${err.name ? err.name + ': ' : ''}${err.message || ''}`.replace(/: $/, '') : String(err);
+}
+
+function showMessage(kind, text, { replace = false } = {}) {
+  const box = $('messages');
+  if (replace) box.textContent = '';
+  const div = document.createElement('div');
+  div.className = `msg ${kind}`;
+  div.textContent = text;
+  box.appendChild(div);
+}
+function clearMessages() { $('messages').textContent = ''; }
+
+function setStatus(state) {
+  $('dot').className = `dot ${state === 'idle' || state === 'processing' ? '' : state}`;
+  const el = $('status');
+  el.className = `status ${state}`;
+  el.textContent = t(`status.${state}`);
+}
+
+/* ---------------------------------------------------------------------------
+ * WebM duration fix
+ *
+ * MediaRecorder writes WebM as a live stream, so the file has no Duration in
+ * its Segment Info and many players cannot show its length or seek. After
+ * recording we insert (or fill in) Segment > Info > Duration. Only the bytes
+ * before the first Cluster change; the media data is copied as is.
+ * ------------------------------------------------------------------------- */
+const EBML = {
+  Header: 0x1A45DFA3, Segment: 0x18538067, SeekHead: 0x114D9B74, Cues: 0x1C53BB6B,
+  Info: 0x1549A966, TimecodeScale: 0x2AD7B1, Duration: 0x4489, Cluster: 0x1F43B675,
+};
+
+function readElementHeader(buf, pos) {
+  if (pos >= buf.length) return null;
+  const b0 = buf[pos];
+  let idLen = 1, mask = 0x80;
+  while (idLen <= 4 && !(b0 & mask)) { mask >>= 1; idLen++; }
+  if (idLen > 4 || pos + idLen > buf.length) return null;
+  let id = 0;
+  for (let i = 0; i < idLen; i++) id = id * 256 + buf[pos + i];
+
+  const sizePos = pos + idLen;
+  if (sizePos >= buf.length) return null;
+  const s0 = buf[sizePos];
+  let sizeLen = 1;
+  mask = 0x80;
+  while (sizeLen <= 8 && !(s0 & mask)) { mask >>= 1; sizeLen++; }
+  if (sizeLen > 8 || sizePos + sizeLen > buf.length) return null;
+  let size = s0 & (mask - 1);
+  let unknown = size === mask - 1;
+  for (let i = 1; i < sizeLen; i++) {
+    const b = buf[sizePos + i];
+    size = size * 256 + b;
+    if (b !== 0xFF) unknown = false;
+  }
+  return { id, start: pos, sizePos, sizeLen, dataStart: sizePos + sizeLen, size: unknown ? -1 : size };
+}
+
+function encodeElementSize(value, minLength = 1) {
+  for (let len = Math.max(1, minLength); len <= 8; len++) {
+    if (value < 2 ** (7 * len) - 1) {
+      const out = new Uint8Array(len);
+      let v = value;
+      for (let i = len - 1; i >= 0; i--) { out[i] = v % 256; v = Math.floor(v / 256); }
+      out[0] |= 0x80 >> (len - 1);
+      return out;
+    }
+  }
+  throw new RangeError('EBML element size too large');
+}
+
+/**
+ * Returns a Blob whose Segment Info carries `durationMs`. Returns the input
+ * unchanged when the file already has a duration or has a layout this
+ * function does not rewrite safely (e.g. a SeekHead, whose offsets would move).
+ */
+async function fixWebmDuration(blob, durationMs) {
+  if (!(durationMs > 0)) return blob;
+  const headLength = Math.min(blob.size, 1 << 20);
+  const head = new Uint8Array(await blob.slice(0, headLength).arrayBuffer());
+
+  const header = readElementHeader(head, 0);
+  if (!header || header.id !== EBML.Header || header.size < 0) return blob;
+  const segment = readElementHeader(head, header.dataStart + header.size);
+  if (!segment || segment.id !== EBML.Segment) return blob;
+
+  let info = null;
+  for (let pos = segment.dataStart; pos < head.length;) {
+    const el = readElementHeader(head, pos);
+    if (!el || el.size < 0) return blob;
+    if (el.id === EBML.SeekHead || el.id === EBML.Cues || el.id === EBML.Cluster) return blob;
+    if (el.id === EBML.Info) { info = el; break; }
+    pos = el.dataStart + el.size;
+  }
+  if (!info || info.dataStart + info.size > head.length) return blob;
+  const infoEnd = info.dataStart + info.size;
+
+  let timecodeScale = 1e6, duration = null;
+  for (let pos = info.dataStart; pos < infoEnd;) {
+    const el = readElementHeader(head, pos);
+    if (!el || el.size < 0 || el.dataStart + el.size > infoEnd) return blob;
+    if (el.id === EBML.TimecodeScale) {
+      let v = 0;
+      for (let i = 0; i < el.size; i++) v = v * 256 + head[el.dataStart + i];
+      if (v > 0) timecodeScale = v;
+    } else if (el.id === EBML.Duration) {
+      duration = el;
+    }
+    pos = el.dataStart + el.size;
+  }
+  const value = durationMs * 1e6 / timecodeScale;
+
+  if (duration) {
+    const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+    if (duration.size !== 8 && duration.size !== 4) return blob;
+    const current = duration.size === 8 ? view.getFloat64(duration.dataStart) : view.getFloat32(duration.dataStart);
+    if (Number.isFinite(current) && current > 0) return blob;
+    if (duration.size === 8) view.setFloat64(duration.dataStart, value);
+    else view.setFloat32(duration.dataStart, value);
+    return new Blob([head, blob.slice(headLength)], { type: blob.type });
+  }
+
+  const durationElement = new Uint8Array(11);
+  durationElement.set([0x44, 0x89, 0x88]); // ID 0x4489, size 8
+  new DataView(durationElement.buffer).setFloat64(3, value);
+
+  const newInfoSize = encodeElementSize(info.size + durationElement.length, info.sizeLen);
+  const growth = newInfoSize.length - info.sizeLen + durationElement.length;
+  const parts = [];
+  if (segment.size >= 0) {
+    parts.push(head.subarray(0, segment.sizePos), encodeElementSize(segment.size + growth, segment.sizeLen),
+               head.subarray(segment.dataStart, info.sizePos));
+  } else {
+    parts.push(head.subarray(0, info.sizePos));
+  }
+  parts.push(newInfoSize, head.subarray(info.dataStart, infoEnd), durationElement,
+             head.subarray(infoEnd), blob.slice(headLength));
+  return new Blob(parts, { type: blob.type });
+}
+
+/* ---------------------------------------------------------------------------
+ * Settings
+ * ------------------------------------------------------------------------- */
+let settings = loadSettings();
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      const s = { ...DEFAULTS, ...saved };
+      const valid = (s.preset in PRESETS || s.preset === 'custom')
+        && [0, 720, 1080, 1440].includes(s.maxHeight)
+        && [5, 10, 15, 24, 30, 60].includes(s.fps)
+        && [48, 64, 96, 128, 160, 192].includes(s.audioKbps)
+        && Number.isInteger(s.videoKbps) && s.videoKbps >= 100 && s.videoKbps <= 20000
+        && typeof s.codec === 'string' && typeof s.systemAudio === 'boolean' && typeof s.mic === 'boolean';
+      if (valid) return s;
+    }
+  } catch (_) { /* storage unavailable: fall back to defaults */ }
+  return { ...DEFAULTS };
+}
+function saveSettings() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (_) { /* ignore */ }
+}
+function audioEnabled() { return settings.systemAudio || settings.mic; }
+function estimateMBPerMinute(p, withAudio) {
+  return (p.videoKbps + (withAudio ? p.audioKbps : 0)) * 60 / 8 / 1000;
+}
+
+function supportedCodecs() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return [];
+  return CODECS.filter((c) => c.names.some((n) => MediaRecorder.isTypeSupported(`video/webm;codecs=${n}`)));
+}
+
+function pickMimeType(codecKey, withAudio) {
+  const order = codecKey === 'auto' ? CODECS : CODECS.filter((c) => c.key === codecKey);
+  for (const c of order) {
+    for (const n of c.names) {
+      const candidates = withAudio ? [`video/webm;codecs=${n},opus`, `video/webm;codecs=${n}`] : [`video/webm;codecs=${n}`];
+      for (const type of candidates) if (MediaRecorder.isTypeSupported(type)) return type;
+    }
+  }
+  return MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '';
+}
+
+function renderPresets() {
+  const box = $('presets');
+  box.textContent = '';
+  for (const [key, p] of Object.entries(PRESETS)) {
+    const wrap = document.createElement('div');
+    wrap.className = 'preset';
+    wrap.innerHTML = `
+      <input type="radio" name="preset" id="preset-${key}" value="${key}">
+      <label for="preset-${key}">
+        <div class="name">${escapeHtml(t(`preset.${key}`))}</div>
+        <div class="use">${escapeHtml(t(`preset.${key}.use`))}</div>
+        <div class="spec">${escapeHtml(resolutionLabel(p.maxHeight))} · ${p.fps}&nbsp;fps · ${escapeHtml(formatKbps(p.videoKbps))}</div>
+        <div class="size" data-size="${key}"></div>
+      </label>`;
+    box.appendChild(wrap);
+  }
+  box.addEventListener('change', (e) => {
+    if (e.target.name !== 'preset') return;
+    settings = { ...settings, preset: e.target.value, ...PRESETS[e.target.value] };
+    saveSettings();
+    syncForm();
+  });
+}
+
+function renderGuides() {
+  for (const list of document.querySelectorAll('[data-guide]')) {
+    list.textContent = '';
+    for (const [term, use] of guide(list.dataset.guide)) {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = term;
+      const span = document.createElement('span');
+      span.textContent = use;
+      li.append(b, span);
+      list.appendChild(li);
+    }
+  }
+  const body = $('rateRows');
+  body.textContent = '';
+  for (const [kbps, use] of guide('rates')) {
+    const mbPerMin = kbps * 60 / 8 / 1000;
+    const tr = document.createElement('tr');
+    tr.tabIndex = 0;
+    tr.dataset.kbps = String(kbps);
+    tr.innerHTML = `<td>${escapeHtml(formatKbps(kbps))}</td><td class="num">${escapeHtml(formatMB(mbPerMin))}</td>`
+      + `<td class="num">${escapeHtml(formatMB(mbPerMin * 10))}</td><td>${escapeHtml(use)}</td>`;
+    const pick = () => applySettings({ videoKbps: kbps });
+    tr.addEventListener('click', pick);
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    body.appendChild(tr);
+  }
+}
+
+function renderCodecs() {
+  const select = $('codec');
+  select.textContent = '';
+  const auto = new Option(t('codec.auto'), 'auto');
+  select.appendChild(auto);
+  for (const c of supportedCodecs()) select.appendChild(new Option(c.label, c.key));
+  if (![...select.options].some((o) => o.value === settings.codec)) settings.codec = 'auto';
+}
+
+function syncForm() {
+  for (const input of document.querySelectorAll('input[name="preset"]')) input.checked = input.value === settings.preset;
+  $('maxHeight').value = String(settings.maxHeight);
+  $('fps').value = String(settings.fps);
+  $('videoKbps').value = String(settings.videoKbps);
+  $('audioKbps').value = String(settings.audioKbps);
+  $('codec').value = settings.codec;
+  $('systemAudio').checked = settings.systemAudio;
+  $('mic').checked = settings.mic;
+  if (settings.preset === 'custom') $('advanced').open = true;
+
+  const withAudio = audioEnabled();
+  for (const el of document.querySelectorAll('[data-size]')) {
+    el.textContent = t('perMin', formatMB(estimateMBPerMinute(PRESETS[el.dataset.size], withAudio)));
+  }
+  const name = settings.preset === 'custom' ? t('preset.custom') : t(`preset.${settings.preset}`);
+  const perMin = estimateMBPerMinute(settings, withAudio);
+  $('summary').innerHTML = t('summary',
+    escapeHtml(name), escapeHtml(resolutionLabel(settings.maxHeight)), settings.fps,
+    escapeHtml(formatKbps(settings.videoKbps)),
+    withAudio ? escapeHtml(t('summaryAudio', formatKbps(settings.audioKbps))) : '',
+    escapeHtml(formatMB(perMin)), escapeHtml(formatMB(perMin * 10)));
+
+  const videoPerMin = settings.videoKbps * 60 / 8 / 1000;
+  $('videoCalc').textContent = t('videoCalc', formatMB(videoPerMin), formatMB(videoPerMin * 10));
+  for (const tr of $('rateRows').rows) tr.classList.toggle('current', Number(tr.dataset.kbps) === settings.videoKbps);
+}
+
+// Apply a change from the advanced settings; it becomes a preset again if it matches one.
+function applySettings(patch) {
+  settings = { ...settings, ...patch };
+  const match = Object.entries(PRESETS).find(([, p]) =>
+    p.maxHeight === settings.maxHeight && p.fps === settings.fps &&
+    p.videoKbps === settings.videoKbps && p.audioKbps === settings.audioKbps);
+  settings.preset = match ? match[0] : 'custom';
+  saveSettings();
+  syncForm();
+}
+
+function bindForm() {
+  const custom = applySettings;
+  $('maxHeight').addEventListener('change', (e) => custom({ maxHeight: Number(e.target.value) }));
+  $('fps').addEventListener('change', (e) => custom({ fps: Number(e.target.value) }));
+  $('audioKbps').addEventListener('change', (e) => custom({ audioKbps: Number(e.target.value) }));
+  $('videoKbps').addEventListener('change', (e) => {
+    const v = Math.min(20000, Math.max(100, Math.round(Number(e.target.value) || DEFAULTS.videoKbps)));
+    custom({ videoKbps: v });
+  });
+  $('codec').addEventListener('change', (e) => { settings.codec = e.target.value; saveSettings(); });
+  $('systemAudio').addEventListener('change', (e) => { settings.systemAudio = e.target.checked; saveSettings(); syncForm(); });
+  $('mic').addEventListener('change', (e) => { settings.mic = e.target.checked; saveSettings(); syncForm(); });
+}
+
+/* ---------------------------------------------------------------------------
+ * Recording
+ * ------------------------------------------------------------------------- */
+const rec = {
+  recorder: null, displayStream: null, micStream: null, audioContext: null,
+  chunks: [], bytes: 0, activeMs: 0, segmentStart: 0, startedAt: null,
+  timer: null, sourceLabel: '', mimeType: '', stopping: false, paused: false,
+};
+const result = { blob: null, url: null, saved: true };
+
+function elapsedMs() {
+  const running = rec.recorder && rec.recorder.state === 'recording';
+  return rec.activeMs + (running ? performance.now() - rec.segmentStart : 0);
+}
+
+function environmentProblem() {
+  if (!window.isSecureContext) return t('err.insecure');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return t('err.noDisplayMedia');
+  if (typeof MediaRecorder === 'undefined') return t('err.noRecorder');
+  if (!pickMimeType('auto', false)) return t('err.noWebm');
+  return null;
+}
+
+async function startRecording() {
+  clearMessages();
+  const s = { ...settings };
+  const video = { frameRate: { ideal: s.fps, max: s.fps } };
+  if (s.maxHeight) {
+    video.width = { max: Math.round(s.maxHeight * 16 / 9) };
+    video.height = { max: s.maxHeight };
+  }
+
+  // getDisplayMedia must run first: it needs the click's user activation.
+  let display;
+  try {
+    display = await navigator.mediaDevices.getDisplayMedia({
+      video,
+      audio: s.systemAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
+      // Chromium hints; other browsers ignore them.
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'include',
+      systemAudio: s.systemAudio ? 'include' : 'exclude',
+      monitorTypeSurfaces: 'include',
+    });
+  } catch (err) {
+    if (err && err.name === 'NotAllowedError') showMessage('info', t('info.cancelled'));
+    else showMessage('error', t('err.start', errorText(err)));
+    return;
+  }
+
+  let mic = null;
+  if (s.mic) {
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (err) {
+      showMessage('warn', t('warn.mic', errorText(err)));
+    }
+  }
+  if (s.systemAudio && display.getAudioTracks().length === 0) showMessage('warn', t('warn.noSystemAudio'));
+
+  const videoTrack = display.getVideoTracks()[0];
+  try { videoTrack.contentHint = 'detail'; } catch (_) { /* optional */ }
+
+  // One audio track goes in as is; screen audio + microphone are mixed.
+  const audioTracks = [...display.getAudioTracks(), ...(mic ? mic.getAudioTracks() : [])];
+  let audioTrack = null, audioContext = null;
+  if (audioTracks.length === 1) {
+    audioTrack = audioTracks[0];
+  } else if (audioTracks.length > 1) {
+    audioContext = new AudioContext();
+    const destination = audioContext.createMediaStreamDestination();
+    for (const track of audioTracks) audioContext.createMediaStreamSource(new MediaStream([track])).connect(destination);
+    audioTrack = destination.stream.getAudioTracks()[0];
+    audioContext.resume().catch(() => {});
+  }
+
+  const stream = new MediaStream(audioTrack ? [videoTrack, audioTrack] : [videoTrack]);
+  const mimeType = pickMimeType(s.codec, !!audioTrack);
+  const options = { videoBitsPerSecond: s.videoKbps * 1000 };
+  if (mimeType) options.mimeType = mimeType;
+  if (audioTrack) options.audioBitsPerSecond = s.audioKbps * 1000;
+
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, options);
+  } catch (err) {
+    display.getTracks().forEach((tr) => tr.stop());
+    if (mic) mic.getTracks().forEach((tr) => tr.stop());
+    if (audioContext) audioContext.close().catch(() => {});
+    showMessage('error', t('err.start', errorText(err)));
+    return;
+  }
+
+  Object.assign(rec, {
+    recorder, displayStream: display, micStream: mic, audioContext,
+    chunks: [], bytes: 0, activeMs: 0, segmentStart: performance.now(), startedAt: new Date(),
+    mimeType: recorder.mimeType || mimeType || 'video/webm', stopping: false, paused: false,
+  });
+
+  const vs = videoTrack.getSettings();
+  rec.sourceLabel = vs.width && vs.height ? `${vs.width}×${vs.height}${vs.frameRate ? ` · ${Math.round(vs.frameRate)} fps` : ''}` : '—';
+  if (s.maxHeight && vs.height && vs.height > s.maxHeight + 8) showMessage('warn', t('warn.resolution', `${vs.width}×${vs.height}`));
+
+  recorder.addEventListener('dataavailable', (e) => {
+    if (e.data && e.data.size > 0) {
+      rec.chunks.push(e.data);
+      rec.bytes += e.data.size;
+      updateLive();
+    }
+  });
+  recorder.addEventListener('error', (e) => showMessage('error', t('err.recorder', errorText(e.error || e))));
+  recorder.addEventListener('stop', finishRecording);
+  videoTrack.addEventListener('ended', stopRecording); // the browser's "Stop sharing"
+
+  recorder.start(1000);
+
+  const preview = $('preview');
+  preview.srcObject = new MediaStream([videoTrack]);
+  preview.hidden = !$('showPreview').checked;
+  preview.play().catch(() => {});
+
+  $('setupPanel').hidden = true;
+  $('resultPanel').hidden = true;
+  $('recordPanel').hidden = false;
+  $('pauseBtn').textContent = t('pause');
+  $('liveSource').textContent = rec.sourceLabel;
+  setStatus('recording');
+  rec.timer = setInterval(updateLive, 250);
+  updateLive();
+}
+
+function updateLive() {
+  const ms = elapsedMs();
+  $('timer').textContent = formatDuration(ms);
+  $('liveSize').textContent = formatBytes(rec.bytes);
+  $('livePace').textContent = ms > 5000 && rec.bytes > 0
+    ? t('perMin', formatMB(rec.bytes / 1e6 / (ms / 60000)))
+    : '—';
+}
+
+function togglePause() {
+  const r = rec.recorder;
+  if (!r) return;
+  if (r.state === 'recording') {
+    rec.activeMs += performance.now() - rec.segmentStart;
+    rec.paused = true;
+    r.pause();
+    $('pauseBtn').textContent = t('resume');
+    setStatus('paused');
+  } else if (r.state === 'paused') {
+    rec.segmentStart = performance.now();
+    rec.paused = false;
+    r.resume();
+    $('pauseBtn').textContent = t('pause');
+    setStatus('recording');
+  }
+  updateLive();
+}
+
+function stopRecording() {
+  const r = rec.recorder;
+  if (!r || rec.stopping) return;
+  rec.stopping = true;
+  if (!rec.paused) rec.activeMs += performance.now() - rec.segmentStart;
+  if (r.state !== 'inactive') r.stop();
+  releaseDevices();
+  setStatus('processing');
+}
+
+function releaseDevices() {
+  if (rec.displayStream) rec.displayStream.getTracks().forEach((tr) => tr.stop());
+  if (rec.micStream) rec.micStream.getTracks().forEach((tr) => tr.stop());
+  if (rec.audioContext) rec.audioContext.close().catch(() => {});
+  rec.displayStream = rec.micStream = rec.audioContext = null;
+  $('preview').srcObject = null;
+}
+
+async function finishRecording() {
+  clearInterval(rec.timer);
+  // The recorder can also stop on its own (e.g. every track ended): count the last segment then.
+  if (!rec.stopping && !rec.paused) rec.activeMs += performance.now() - rec.segmentStart;
+  releaseDevices();
+  const durationMs = rec.activeMs;
+  const raw = new Blob(rec.chunks, { type: rec.mimeType.split(';')[0] || 'video/webm' });
+  rec.chunks = [];
+  rec.recorder = null;
+  rec.stopping = false;
+  $('recordPanel').hidden = true;
+
+  if (raw.size === 0) {
+    showMessage('error', t('err.empty'));
+    resetToSetup();
+    return;
+  }
+
+  let blob = raw;
+  try {
+    blob = await fixWebmDuration(raw, durationMs);
+  } catch (err) {
+    console.warn('fixWebmDuration failed', err);
+  }
+  if (blob === raw) {
+    // Unchanged: either it already had a duration or the layout was not rewritable.
+    const probe = await probeDuration(raw);
+    if (!Number.isFinite(probe)) showMessage('warn', t('warn.durationFix'));
+  }
+
+  if (result.url) URL.revokeObjectURL(result.url);
+  result.blob = blob;
+  result.url = URL.createObjectURL(blob);
+  result.saved = false;
+
+  const playback = $('playback');
+  playback.src = result.url;
+  $('resDuration').textContent = formatDuration(durationMs);
+  $('resSize').textContent = formatBytes(blob.size);
+  $('resResolution').textContent = rec.sourceLabel || '—';
+  const codecs = (rec.mimeType.match(/codecs=([^;]+)/) || [, 'webm'])[1];
+  $('resCodec').textContent = codecs.replace(/["\s]/g, '').split(',').join(' + ').toUpperCase();
+  $('fileName').value = `screen-recording-${timestamp(rec.startedAt || new Date())}`;
+  $('saveAsBtn').hidden = !('showSaveFilePicker' in window);
+  $('saveHint').textContent = 'showSaveFilePicker' in window ? t('saveHintPicker') : t('saveHintDownload');
+  $('resultPanel').hidden = false;
+  setStatus('done');
+}
+
+function probeDuration(blob) {
+  return new Promise((resolve) => {
+    const v = document.createElement('video');
+    const url = URL.createObjectURL(blob);
+    const done = (d) => { URL.revokeObjectURL(url); v.removeAttribute('src'); resolve(d); };
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => done(v.duration);
+    v.onerror = () => done(NaN);
+    setTimeout(() => done(NaN), 5000);
+    v.src = url;
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * Saving
+ * ------------------------------------------------------------------------- */
+function outputFileName() {
+  const base = $('fileName').value.trim().replace(/\.webm$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
+  return `${base || `screen-recording-${timestamp(new Date())}`}.webm`;
+}
+
+async function saveAs() {
+  const name = outputFileName();
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: name,
+      types: [{ description: 'WebM video', accept: { 'video/webm': ['.webm'] } }],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(result.blob);
+    await writable.close();
+    result.saved = true;
+    showMessage('ok', t('savedTo', handle.name), { replace: true });
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    showMessage('error', t('err.save', errorText(err)));
+  }
+}
+
+function download() {
+  const name = outputFileName();
+  const a = document.createElement('a');
+  a.href = result.url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  result.saved = true;
+  showMessage('ok', t('downloaded', name), { replace: true });
+}
+
+function resetToSetup() {
+  $('resultPanel').hidden = true;
+  $('recordPanel').hidden = true;
+  $('setupPanel').hidden = false;
+  setStatus('idle');
+}
+
+function newRecording() {
+  if (!result.saved && !confirm(t('discardConfirm'))) return;
+  $('playback').removeAttribute('src');
+  $('playback').load();
+  if (result.url) URL.revokeObjectURL(result.url);
+  result.blob = result.url = null;
+  result.saved = true;
+  clearMessages();
+  resetToSetup();
+}
+
+/* ---------------------------------------------------------------------------
+ * Init
+ * ------------------------------------------------------------------------- */
+function init() {
+  document.documentElement.lang = LANG;
+  document.title = t('title');
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+
+  renderPresets();
+  renderGuides();
+  renderCodecs();
+  bindForm();
+  syncForm();
+  setStatus('idle');
+
+  $('startBtn').addEventListener('click', startRecording);
+  $('pauseBtn').addEventListener('click', togglePause);
+  $('stopBtn').addEventListener('click', stopRecording);
+  $('saveAsBtn').addEventListener('click', saveAs);
+  $('downloadBtn').addEventListener('click', download);
+  $('newBtn').addEventListener('click', newRecording);
+  $('showPreview').addEventListener('change', (e) => { $('preview').hidden = !e.target.checked; });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (rec.recorder || (result.blob && !result.saved)) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  const problem = environmentProblem();
+  if (problem) {
+    showMessage('error', problem);
+    $('startBtn').disabled = true;
+    for (const el of document.querySelectorAll('#setupPanel input, #setupPanel select')) el.disabled = true;
+  }
+}
+
+init();
+</script>
+</body>
+</html>

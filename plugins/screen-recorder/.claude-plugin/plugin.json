@@ -1,0 +1,9 @@
+{
+  "name": "screen-recorder",
+  "version": "0.1.0",
+  "description": "Records the screen, a window or a browser tab to a .webm file from a self-contained HTML page that uses the browser's Screen Capture API and MediaRecorder. File size is set up front by a quality preset (resolution cap, frame rate, bitrate) or custom settings explained in the page, since MediaRecorder compresses only while recording. Ships a launcher that opens the page on macOS, Linux, Windows and WSL, and a guide to opening it on other machines and remote setups.",
+  "author": {
+    "name": "Teruyoshi Ogawa"
+  },
+  "license": "MIT"
+}

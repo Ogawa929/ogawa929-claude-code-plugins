@@ -32,6 +32,13 @@
       "description": "draw.io / diagrams.net ファイル向けの自動起動スキル。人が読めるレイアウトを徹底させます。図形・線・ラベルを重ねない、テキストを図形内に収める、分類を色と配置の両方で示す、内容をキャンバスに押し込むのではなくキャンバスを内容に合わせて広げる。生成した XML を検査するバリデータスクリプトと、ER 図・シーケンス図・状態遷移図・ネットワーク図・クラス図それぞれの記法ルールを同梱しています。",
       "category": "documentation",
       "tags": ["drawio", "diagram", "layout", "mxgraph", "visualization"]
+    },
+    {
+      "name": "screen-recorder",
+      "source": "./plugins/screen-recorder",
+      "description": "An auto-triggered skill that opens a self-contained HTML page recording the screen, a window or a browser tab with the browser's Screen Capture API and MediaRecorder, and saves a .webm file. File size is set up front by a quality preset (resolution cap, frame rate, bitrate) or custom settings explained in the page, since MediaRecorder compresses only while recording. Includes a launcher for macOS, Linux, Windows and WSL that uses $BROWSER when set, and a guide to opening the page on other machines, over SSH and in containers.",
+      "category": "productivity",
+      "tags": ["screen-recording", "webm", "mediarecorder", "browser", "wsl"]
     }
   ]
 }
