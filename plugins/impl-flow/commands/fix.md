@@ -1,6 +1,6 @@
 ---
-description: Fix mode — diagnose a bug or revision against an existing use-case document, revise the affected use cases, plan the fix, and implement it, with a single checkpoint after the plans are drafted. Lighter than /impl-flow:all, and aimed at not missing anything a partial fix would leave behind.
-argument-hint: [the bug report or change request]
+description: 修正モード — 既存のユースケース文書をもとにバグや改修要望を診断し、該当ユースケースを改訂し、修正を計画して実装する。計画の作成後に 1 度だけ確認を挟む。/impl-flow:all より軽量で、部分的な修正で取り残される箇所を見逃さないことを狙う。
+argument-hint: [バグ報告または変更要望]
 model: opus
 effort: high
 disable-model-invocation: true
@@ -8,34 +8,34 @@ disable-model-invocation: true
 
 # impl-flow: fix
 
-Read the following three files completely, in this exact order, and carry out everything they say — do not summarize, skip, or shortcut any step. `diagnose.md` and `plan.md` are internal instruction files, not standalone commands. Follow all three in sequence, passing `$ARGUMENTS` to the first one:
+次の 3 つのファイルを、この順番どおりに最後まで読み、書かれていることをすべて実行してください。どの手順も要約・省略・近道をしてはいけません。`diagnose.md` と `plan.md` は内部用の指示ファイルであり、単独のコマンドではありません。3 つを順に実行し、最初のファイルに `$ARGUMENTS` を渡してください。
 
 1. `${CLAUDE_SKILL_DIR}/diagnose.md`
 2. `${CLAUDE_SKILL_DIR}/plan.md`
 3. `${CLAUDE_SKILL_DIR}/implement.md`
 
-This is the fix-mode sibling of `/impl-flow:all`. The only structural difference is the first file: `diagnose.md` replaces `design.md`, revising an **existing** use-case document instead of interviewing a new one into being. Files 2 and 3 are shared with the feature-mode pipeline and behave the same way, with the fix-mode specifics that `diagnose.md` hands them (see below).
+これは `/impl-flow:all` の修正モード版です。構造上の違いは最初のファイルだけで、`design.md` の代わりに `diagnose.md` が、新しい文書をヒアリングで一から作るのではなく **既存の** ユースケース文書を改訂します。ファイル 2 と 3 は機能モードのパイプラインと共通で、同じように動作しますが、`diagnose.md` から引き渡される修正モード固有の事項（後述）を反映します。
 
-There is exactly one deviation from running the files independently: after finishing everything in file 2 (the planning phase) and before starting anything in file 3 (the implementation phase), stop and use AskUserQuestion **exactly once** to ask the user whether to:
+ファイルを個別に実行する場合との違いはただ 1 点です。ファイル 2（計画フェーズ）をすべて終えた後、ファイル 3（実装フェーズ）を始める前に、いったん止まって AskUserQuestion を **ちょうど 1 回** 使い、次のどちらにするかをユーザーに尋ねてください。
 
-- proceed straight into the implementation phase now, or
-- stop here, so the plans (already saved under the task set's `before/`) can be reviewed or revised first, and implementation can be started later — in this session or a new one — with `/impl-flow:implement {task-set directory}`.
+- このまま実装フェーズに進む
+- ここで止める。計画（タスクセットの `before/` に保存済み）を先にレビュー・修正し、実装は後から（このセッションでも新しいセッションでも）`/impl-flow:implement {タスクセットディレクトリ}` で開始する
 
-If the user chooses to stop, end here. Only continue into file 3's instructions if they choose to proceed.
+ユーザーが止めることを選んだら、ここで終了します。進むことを選んだ場合にだけ、ファイル 3 の指示に進んでください。
 
-## What file 1 hands to file 2
+## ファイル 1 からファイル 2 に引き渡すもの
 
-`diagnose.md` settles four things that file 2 must carry through rather than re-derive:
+`diagnose.md` は 4 つの事項を確定させます。ファイル 2 はそれらを導き直さずに引き継がなければなりません。
 
-- **The task-set directory** — the existing one that owns the affected behaviour. File 2 appends to its `before/`, continuing the `seq` numbering; it must not create a new dated directory.
-- **The verification contract** — a test that fails for the reported symptom comes first in every plan, and the plan passes only once it goes green.
-- **The re-verification scope** — the use cases marked "in scope, unchanged", which need verifying even though the document did not change for them.
-- **The review's file scope** — every file a layer-2 or layer-3 omission finding landed on, each of which must appear in some plan's `files` list or be recorded as deliberately excluded.
+- **タスクセットディレクトリ** — 影響を受ける振る舞いを所有する既存のディレクトリ。ファイル 2 はその `before/` に追記し、`seq` の番号を継続します。新しい日付付きディレクトリを作ってはいけません。
+- **検証の約束事** — すべての計画は、報告された症状で失敗するテストを最初に置き、そのテストが通って初めて合格とします。
+- **再検証の範囲** — 「範囲内・変更なし」とされたユースケース。文書は変わっていなくても検証が必要です。
+- **レビューのファイル範囲** — 第 2 層または第 3 層の漏れ指摘が及んだすべてのファイル。それぞれがいずれかの計画の `files` リストに含まれるか、意図的に除外したと記録されていなければなりません。
 
-## When to use `/impl-flow:spec` instead
+## 代わりに `/impl-flow:spec` を使うべきとき
 
-Fix mode rests on the affected behaviour already having a use-case document. If `diagnose.md` finds none, or classifies the request as a broad new requirement, it stops and says so — that is working as intended, not a failure. Take the work to `/impl-flow:spec` in that case rather than forcing it through here: retro-generating a whole specification for existing code costs as much as a full design phase, and fix mode's omission review has nothing to check against without a recorded file set.
+修正モードは、影響を受ける振る舞いにユースケース文書がすでに存在することを前提にしています。`diagnose.md` が文書を見つけられない場合や、依頼を広範な新規要件と分類した場合は、止まってその旨を伝えます。これは失敗ではなく想定どおりの動作です。その場合は無理にここで進めず、作業を `/impl-flow:spec` に回してください。既存コードの仕様全体を後から作り直すのは設計フェーズ丸ごとと同じだけのコストがかかり、記録されたファイル群がなければ修正モードの漏れレビューは照合する対象を持ちません。
 
-If `${CLAUDE_SKILL_DIR}/diagnose.md` (or either of the other two) cannot be read, stop and report that clearly rather than trying to improvise the workflow from memory — this command has no logic of its own beyond what those three files say.
+`${CLAUDE_SKILL_DIR}/diagnose.md`（または他の 2 つのいずれか）が読めない場合は、記憶からワークフローを即興で組み立てようとせず、止まってその旨をはっきり報告してください。このコマンドには、これら 3 つのファイルに書かれていること以外のロジックはありません。
 
-Note on effort: this command's frontmatter sets `high` for the whole invocation, one level below `/impl-flow:all`'s `xhigh`. That is the intended difference. Fix mode does not have to discover requirements — they are already in the document — so the judgement it needs is concentrated in root-cause analysis and impact scoping rather than spread across an open-ended interview. A frontmatter effort level applies for the rest of the turn, so the implementation phase is also led at `high` here; that affects only the leader's orchestration, since the implementation subagents' own frontmatter `effort` overrides the session level. Run `/impl-flow:implement` as a separate invocation if you want the cheaper `medium` leader.
+effort についての注記: このコマンドの frontmatter は呼び出し全体に `high` を設定しており、`/impl-flow:all` の `xhigh` より 1 段階低くなっています。これは意図した違いです。修正モードでは要件を発見する必要がなく（すでに文書にあります）、必要な判断は、自由度の高いヒアリング全体に分散するのではなく、根本原因の分析と影響範囲の特定に集中しています。frontmatter の effort レベルはそのターンの終わりまで適用されるため、ここでは実装フェーズも `high` で指揮されます。影響するのはリーダーのオーケストレーションだけで、実装サブエージェントの frontmatter の `effort` がセッションのレベルより優先されます。安価な `medium` のリーダーにしたい場合は、`/impl-flow:implement` を別の呼び出しとして実行してください。

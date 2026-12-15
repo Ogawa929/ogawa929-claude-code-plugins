@@ -1,16 +1,16 @@
-# Notation-specific rules
+# 記法別のルール
 
-The layout model in `SKILL.md` assumes a layered block diagram: box nodes, edges between them, one flow axis. The notations below break that assumption. Each entry lists the layout axis, which non-negotiables are relaxed, and the draw.io styles to use. Everything not listed here still applies — in particular the 10px grid, colour+position grouping, canvas sizing, and concise text.
+`SKILL.md` のレイアウトモデルは階層型のブロック図を前提としている。箱のノード、ノード間の線、1 本の流れの軸。以下の記法はこの前提を崩す。各項目では、レイアウトの軸、どの必須条件が緩和されるか、使うべき draw.io のスタイルを示す。ここに挙げていないことはすべて引き続き適用される。特に、10px のグリッド、色＋配置によるグループ化、キャンバスのサイズ調整、簡潔なテキストである。
 
-## ER diagram
+## ER 図
 
-**Layout axis** — one axis along the dependency direction: referenced (parent) tables on the left, referencing (child) tables on the right. Junction tables sit between the two they join. Track order: put tables that share a foreign key adjacent so relation edges stay short.
+**レイアウトの軸** — 依存の向きに沿った 1 本の軸。参照される（親）テーブルを左に、参照する（子）テーブルを右に置く。中間テーブルは、結び付ける 2 つのテーブルの間に置く。トラックの順序: 外部キーを共有するテーブルを隣り合わせにし、リレーションの線を短く保つ。
 
-**Relaxed**
-- *Condition 1 (40px gap)* does not apply to attribute rows inside a table — they stack with zero gap by design. It still applies between whole tables (≥40px, ≥80px between subject areas).
-- *Condition 7 (≤2 lines)* does not apply to the attribute list. The **table title** still obeys it.
+**緩和されるもの**
+- *条件 1（40px の間隔）* はテーブル内の属性行には適用しない。属性行は設計上、間隔 0 で積み重なる。テーブルどうしの間には引き続き適用する（40px 以上、主題領域の間は 80px 以上）。
+- *条件 7（2 行以内）* は属性一覧には適用しない。**テーブル名** は引き続きこれに従う。
 
-**Styles**
+**スタイル**
 
 ```
 table:  swimlane;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;
@@ -20,97 +20,97 @@ row:    shape=partialRectangle;top=0;left=0;bottom=0;right=0;align=left;
         verticalAlign=middle;spacingLeft=6;whiteSpace=wrap;html=1;fillColor=none;
 ```
 
-Row height is 30 by default; table height = `startSize + rows × 30`. Rows are children of the table cell with relative `y` — `x=0`, `width` = table width.
+行の高さは既定で 30。テーブルの高さ = `startSize + 行数 × 30`。行はテーブルのセルの子で、`y` は相対座標、`x=0`、`width` はテーブルの幅。
 
-**Relation edges** — crow's foot, attached to the row cells rather than the table when the FK column matters:
+**リレーションの線** — 鳥の足記法。外部キーの列が重要な場合は、テーブルではなく行のセルに接続する。
 
-| Cardinality | Style fragment |
+| カーディナリティ | スタイルの断片 |
 |-------------|----------------|
 | 1 : N | `startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;` |
 | 1 : 1 | `startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;` |
 | 0..1 : N | `startArrow=ERzeroToOne;startFill=0;endArrow=ERmany;endFill=0;` |
 | N : M | `startArrow=ERmany;startFill=0;endArrow=ERmany;endFill=0;` |
 
-Add `edgeStyle=entityRelationEdgeStyle;` instead of `orthogonalEdgeStyle` for the classic ER routing.
+古典的な ER のルーティングにするには、`orthogonalEdgeStyle` の代わりに `edgeStyle=entityRelationEdgeStyle;` を付ける。
 
-## Sequence diagram
+## シーケンス図
 
-**Layout axis** — two axes, and that is intentional: **vertical = time**, **horizontal = actor**. The single-axis rule in `SKILL.md` does not apply. Actors are evenly spaced across the top (`gapX` ≥ 120 so message labels fit); messages are ordered top to bottom with ≥40px between consecutive arrows.
+**レイアウトの軸** — 2 本の軸で、これは意図的なもの。**縦 = 時間**、**横 = アクター**。`SKILL.md` の単一軸のルールは適用しない。アクターは上部に等間隔で並べ（メッセージのラベルが収まるよう `gapX` は 120 以上）、メッセージは上から下へ、連続する矢印の間を 40px 以上空けて並べる。
 
-**Relaxed**
-- *Condition 2 (no edge crosses a shape)* does not apply to messages crossing lifelines — a message passing over an uninvolved lifeline is normal notation. It **does** still apply to messages crossing an *activation bar* or a note: route those around, or widen the actor spacing.
-- *Condition 1* does not apply between a lifeline and its own activation bars (they overlap by design), nor between an actor head and its lifeline.
+**緩和されるもの**
+- *条件 2（どの線も図形を横切らない）* は、メッセージがライフラインを横切ることには適用しない。関係のないライフラインの上をメッセージが通るのは通常の記法である。ただし、メッセージが *活性化バー* や注記を横切ることには **引き続き適用する**。迂回させるか、アクターの間隔を広げる。
+- *条件 1* は、ライフラインとそれ自身の活性化バーの間（設計上重なる）や、アクターの頭部とそのライフラインの間には適用しない。
 
-**Styles**
+**スタイル**
 
 ```
 lifeline:    shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;
              container=1;collapsible=0;recursiveResize=0;outlineConnect=0;size=40;
 activation:  html=1;points=[];perimeter=orthogonalPerimeter;fillColor=#ffffff;
-             strokeColor=#000000;   (width 10, child of the lifeline)
+             strokeColor=#000000;   (幅 10、ライフラインの子)
 message:     html=1;verticalAlign=bottom;endArrow=block;
 reply:       html=1;verticalAlign=bottom;endArrow=open;endSize=8;dashed=1;
 self-call:   edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=4;
-             endArrow=block;rounded=0;   + waypoints out and back, 30px wide
+             endArrow=block;rounded=0;   + 行きと帰りのウェイポイント、幅 30px
 frame:       shape=umlFrame;whiteSpace=wrap;html=1;width=60;height=30;  (alt / loop / opt)
 ```
 
-Lifeline `height` must reach below the last message. Extend it and the page together rather than compressing the vertical spacing.
+ライフラインの `height` は最後のメッセージより下まで届かせる。縦の間隔を詰めるのではなく、ライフラインとページを一緒に伸ばす。
 
-## State machine / activity diagram
+## 状態遷移図 / アクティビティ図
 
-**Layout axis** — one axis, but the graph is **cyclic**, so `layer = distance from the start` is undefined for nodes on a cycle. Approximate it:
+**レイアウトの軸** — 1 本の軸だが、グラフは **循環する** ので、循環上のノードについては `層 = 始点からの距離` が定まらない。次のように近似する。
 
-1. Run a BFS from the initial state; the BFS depth is the layer.
-2. Any edge whose target layer ≤ source layer is a **back edge** — mark it, and route it outside the block per the backward-edge rule in `SKILL.md`.
-3. Self-transitions loop on one side: `exitX=1;exitY=0.25;entryX=1;entryY=0.75;` with two waypoints 40px outside the shape. Never loop on the side an incoming edge already uses.
+1. 初期状態から BFS を行い、BFS の深さを層とする。
+2. 遷移先の層が遷移元の層以下になる線は **後退辺** である。印を付け、`SKILL.md` の逆向きの線のルールに従ってブロックの外側を回す。
+3. 自己遷移は片側でループさせる: `exitX=1;exitY=0.25;entryX=1;entryY=0.75;` とし、図形の 40px 外側に 2 つのウェイポイントを置く。入ってくる線がすでに使っている側でループさせてはいけない。
 
-**Styles**
+**スタイル**
 
 ```
 state:     rounded=1;arcSize=20;whiteSpace=wrap;html=1;
 initial:   ellipse;fillColor=#000000;strokeColor=none;   (30 × 30)
 final:     ellipse;shape=endState;fillColor=#000000;strokeColor=#000000;  (30 × 30)
-decision:  rhombus;whiteSpace=wrap;html=1;   (80 × 80, label the outgoing edges not the shape)
+decision:  rhombus;whiteSpace=wrap;html=1;   (80 × 80。ラベルは図形ではなく出ていく線に付ける)
 ```
 
-Guard conditions go on the edge as `[condition]` with `labelBackgroundColor=#FFFFFF;`, kept to ≤4 words.
+ガード条件は線の上に `[condition]` として `labelBackgroundColor=#FFFFFF;` を付けて書き、4 語以内に収める。
 
-## Network diagram
+## ネットワーク図
 
-**Layout axis** — hub-and-spoke and mesh topologies have no single flow direction. Two workable choices:
+**レイアウトの軸** — ハブ＆スポークやメッシュのトポロジーには単一の流れの向きがない。使える選択肢は 2 つ。
 
-- **Tiered** (preferred, and the one the `SKILL.md` model fits): internet → edge → core → access → hosts, one tier per track. Treat each tier as a category for the colour+position rule.
-- **Radial**: only when the topology is genuinely a star. Place the hub at the centre and spokes on a circle, `x = cx + r·cos θ`, `y = cy + r·sin θ`, snapped to the 10px grid, with ≥40px between neighbouring spoke bounding boxes (so `r ≥ (n × (nodeWidth + 40)) / 2π`).
+- **階層型**（推奨。`SKILL.md` のモデルに合うのはこちら）: インターネット → エッジ → コア → アクセス → ホスト。1 つの階層を 1 つのトラックにする。各階層を色＋配置のルールにおける分類として扱う。
+- **放射型**: トポロジーが本当にスター型の場合だけ。ハブを中心に置き、スポークを円周上に置く。`x = cx + r·cos θ`、`y = cy + r·sin θ` を 10px のグリッドに揃え、隣り合うスポークの外接矩形の間を 40px 以上空ける（したがって `r ≥ (n × (nodeWidth + 40)) / 2π`）。
 
-**Relaxed** — nothing. Condition 2 in particular still holds: in a mesh, use `jumpStyle=arc` for the crossings that tiering cannot remove.
+**緩和されるもの** — なし。特に条件 2 は引き続き成り立つ。メッシュでは、階層化で取り除けない交差に `jumpStyle=arc` を使う。
 
-**Styles** — the network stencils carry their own labels below the icon, so shape width is the *icon* width, not the text width:
+**スタイル** — ネットワークのステンシルはアイコンの下に自前のラベルを持つので、図形の幅はテキストの幅ではなく *アイコン* の幅になる。
 
 ```
 sketch=0;html=1;outlineConnect=0;fontColor=#232F3E;verticalLabelPosition=bottom;
 verticalAlign=top;align=center;shape=mxgraph.networks.<name>;fillColor=#666666;
 ```
 
-Common `<name>` values: `router`, `switch`, `firewall`, `server`, `cloud`, `pc`, `load_balancer`. Because the label sits **below** the shape, reserve `gapY ≥ 60` so labels never touch the next tier — that label is a shape for the purposes of condition 1.
+よく使う `<name>` の値: `router`、`switch`、`firewall`、`server`、`cloud`、`pc`、`load_balancer`。ラベルは図形の **下** に付くので、ラベルが次の階層に触れないよう `gapY ≥ 60` を確保する。条件 1 においては、そのラベルも図形として扱う。
 
-## Class diagram
+## クラス図
 
-**Layout axis** — one axis along the inheritance direction, superclasses above subclasses (top→bottom). Composition and association edges run horizontally between tracks.
+**レイアウトの軸** — 継承の向きに沿った 1 本の軸。スーパークラスを上に、サブクラスを下に置く（上→下）。コンポジションと関連の線はトラック間を横に通す。
 
-**Relaxed** — same as ER: attribute and method rows stack with zero gap and are exempt from the ≤2-line rule; the class name is not.
+**緩和されるもの** — ER と同じ。属性行とメソッド行は間隔 0 で積み重なり、2 行以内のルールの対象外。クラス名は対象外ではない。
 
-**Styles** — the ER `swimlane` + `partialRectangle` pair works, with a divider between attributes and methods:
+**スタイル** — ER の `swimlane` + `partialRectangle` の組み合わせが使え、属性とメソッドの間に区切り線を入れる。
 
 ```
 divider row: line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;
              spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;
-             points=[];portConstraint=eastwest;   (height 8)
+             points=[];portConstraint=eastwest;   (高さ 8)
 inheritance: endArrow=block;endSize=16;endFill=0;html=1;
 composition: endArrow=diamondThin;endFill=1;endSize=14;html=1;
 aggregation: endArrow=diamondThin;endFill=0;endSize=14;html=1;
 ```
 
-## Anything else
+## その他
 
-If the notation is not listed, ask one question before drawing: **does it reduce to boxes connected by edges along one axis?** If yes, use `SKILL.md` unchanged. If no, say which non-negotiable the notation breaks and why, propose the relaxation, and confirm it with the user before drawing.
+記法がここに挙がっていなければ、描く前に 1 つ問う: **それは 1 本の軸に沿って線でつながれた箱に還元できるか？** できるなら、`SKILL.md` をそのまま使う。できないなら、その記法がどの必須条件を破るか、なぜかを述べ、緩和を提案し、描く前にユーザーに確認する。

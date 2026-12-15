@@ -1,6 +1,6 @@
 ---
-description: Run design then plan back to back in one invocation (no implementation) — the two phases that are almost always used together
-argument-hint: [summary of what to implement]
+description: design と plan を 1 回の呼び出しで続けて実行する（実装はしない）。ほぼ常にセットで使われる 2 つのフェーズ
+argument-hint: [実装したい内容の概要]
 model: opus
 effort: xhigh
 disable-model-invocation: true
@@ -8,13 +8,13 @@ disable-model-invocation: true
 
 # impl-flow: spec
 
-Read the following two files completely, in this exact order, and carry out everything they say — do not summarize, skip, or shortcut any step. They are internal instruction files, not standalone commands (design and plan are one unit, invoked only through this command or `/impl-flow:all`). Follow them in sequence, passing `$ARGUMENTS` to the first one:
+次の 2 つのファイルを、この順番どおりに最後まで読み、書かれていることをすべて実行してください。どの手順も要約・省略・近道をしてはいけません。これらは内部用の指示ファイルであり、単独のコマンドではありません（design と plan は一体で、このコマンドか `/impl-flow:all` を通じてのみ呼び出されます）。順に実行し、最初のファイルに `$ARGUMENTS` を渡してください。
 
 1. `${CLAUDE_SKILL_DIR}/design.md`
 2. `${CLAUDE_SKILL_DIR}/plan.md`
 
-Stop once file 2's instructions are complete — do not start implementing anything. This command produces two deliverables, both inside the same task-set directory: `usecases.md` at its root, written by file 1 (a specification of the expected behaviour), and the implementation plans written by file 2 into `before/` beside it. File 1 is what settles which task-set directory that is; file 2 reuses it rather than choosing its own. Once both are saved, tell the user where they are, that they can review, revise, or distribute them, and that implementation can start whenever they are ready with `/impl-flow:implement {task-set directory}` (in this session or a new one).
+ファイル 2 の指示を終えたら止まってください。実装には一切手を付けません。このコマンドの成果物は 2 つで、どちらも同じタスクセットディレクトリ内にあります。ファイル 1 がそのルートに書く `usecases.md`（期待される振る舞いの仕様）と、ファイル 2 がその隣の `before/` に書く実装計画です。どのタスクセットディレクトリにするかを決めるのはファイル 1 で、ファイル 2 は独自に選ばずにそれを再利用します。両方を保存したら、それらがどこにあるか、レビュー・修正・共有ができること、そして準備ができたらいつでも `/impl-flow:implement {タスクセットディレクトリ}` で実装を開始できること（このセッションでも新しいセッションでも）をユーザーに伝えてください。
 
-If either file cannot be read, stop and report that clearly rather than trying to improvise the workflow from memory — this command has no logic of its own beyond what those two files say.
+どちらかのファイルが読めない場合は、記憶からワークフローを即興で組み立てようとせず、止まってその旨をはっきり報告してください。このコマンドには、これら 2 つのファイルに書かれていること以外のロジックはありません。
 
-Note on effort: this command's frontmatter sets `xhigh` for the whole invocation, and a frontmatter effort level applies for the rest of the turn — it cannot be switched between the two phases. That is the intended behaviour here, since both phases are judgement-heavy and light on output tokens. Scaling by complexity happens where it pays: the `Plan` agent dispatch inside `plan.md`, and the implementation subagents in `/impl-flow:implement`.
+effort についての注記: このコマンドの frontmatter は呼び出し全体に `xhigh` を設定し、frontmatter の effort レベルはそのターンの終わりまで適用されるため、2 つのフェーズの間で切り替えることはできません。どちらのフェーズも判断が中心で出力トークンは少ないため、ここではこれが意図した動作です。複雑度に応じた調整は、効果のある場所で行われます。`plan.md` 内の `Plan` エージェントの呼び出しと、`/impl-flow:implement` の実装サブエージェントです。

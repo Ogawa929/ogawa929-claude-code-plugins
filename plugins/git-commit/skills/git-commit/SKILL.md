@@ -1,93 +1,93 @@
 ---
 name: git-commit
-description: Use when creating git commits — writing or rewording a commit message, splitting staged work into commits, amending, or preparing a branch for review (e.g. "commit this", "コミットして", "コミットを分けて", "commit message"). Enforces the house convention: prefix-tagged subjects (feat/fix/docs/refactor/chore/revert), a 50-character noun-phrase summary with no trailing period, What in the subject and Why in the body, and revert-safe commit granularity. Do NOT use for branch strategy, tagging, or PR review workflow questions.
+description: git のコミットを作成するときに使う — コミットメッセージの作成・書き直し、ステージ済みの変更の複数コミットへの分割、amend、レビューに向けたブランチの整理など（例: 「コミットして」「コミットを分けて」「コミットメッセージ」"commit this", "commit message"）。コミット規約を適用する: プレフィックス付きの件名（feat/fix/docs/refactor/chore/revert）、末尾に句点を付けない 50 文字以内の体言止めの要約、件名に What・本文に Why、revert しても壊れないコミット粒度。ブランチ戦略、タグ付け、PR レビューの進め方についての質問には使わない。
 ---
 
-# Git Commit Convention
+# Git コミット規約
 
-House rules for how commits are split and how their messages are written.
+コミットの分け方とメッセージの書き方についての規約。
 
-## Commit granularity
+## コミットの粒度
 
-Decide the split with these questions, in order:
+次の問いを順に当てはめて分け方を決める。
 
-- **Can this commit be reverted on its own?** A commit that leaves the tree unbuildable after `git revert` is too small or badly cut.
-- **Does it review cleanly?** When a branch touches a lot, split so each commit carries one concern. Never pack unrelated concerns into one commit.
-- **Is there a clear task unit?** A TODO item or a single bug fix is one commit.
-- **Is it cross-cutting?** Shared or repo-wide changes get their own commit per purpose (e.g. a formatting sweep is one commit, separate from behaviour changes).
+- **このコミットは単独で revert できるか？** `git revert` 後にビルドできない状態になるコミットは、小さすぎるか切り方が悪い。
+- **レビューしやすいか？** ブランチの変更範囲が広い場合は、各コミットが 1 つの関心事だけを持つように分ける。無関係な関心事を 1 つのコミットに詰め込まない。
+- **明確なタスク単位があるか？** TODO の 1 項目や 1 件のバグ修正は 1 コミットにする。
+- **横断的な変更か？** 共通部分やリポジトリ全体にわたる変更は、目的ごとに独立したコミットにする（例: フォーマットの一括適用は振る舞いの変更とは別の 1 コミットにする）。
 
-Typical split for one screen/feature:
+1 つの画面・機能での典型的な分け方:
 
 ```
 ○○画面のフロント部分を製造
-○○画面のバックエンド部分を製造      (further split per sub-feature if large)
+○○画面のバックエンド部分を製造      (大きければサブ機能ごとにさらに分ける)
 ○○画面の表示バグ修正
 ○○ロジックのエラーハンドリング漏れを修正
 現行資産の設計ドキュメントを新規追加
 フォーマット漏れの一括適用
 ```
 
-## Message format
+## メッセージの形式
 
 ```
-<prefix>: <subject, <=50 chars, noun phrase, no trailing period>
+<prefix>: <件名。50 文字以内、体言止め、末尾に句点なし>
 
-<body: why, background, details — wrap at ~72 chars>
+<本文: 理由、背景、詳細。1 行 72 文字程度で折り返す>
 
-<issue/ticket refs, e.g. #1>
+<issue / チケットの参照。例: #1>
 ```
 
-### Prefix
+### プレフィックス
 
-Required. Child entries are optional refinements — use them when they say more than the parent.
+必須。子項目は任意の細分化で、親より多くを伝えられる場合に使う。
 
-| Prefix | Use for |
+| プレフィックス | 用途 |
 |--------|---------|
-| `feat` | New feature |
-| `test` | Adding or fixing tests (under `feat`) |
-| `fix` | Bug fix |
-| `docs` | Adding or updating documentation |
-| `refactor` | Code change that is neither a feature nor a bug fix |
-| `perf` | Performance improvement (under `refactor`) |
-| `remove` | Deleting code (under `refactor`) |
-| `chore` | Everything else — build config, CI, tooling |
-| `ci` | CI config files and scripts (under `chore`) |
-| `build` | Build config and dependency changes (under `chore`) |
-| `revert` | Reverting a commit |
+| `feat` | 新機能 |
+| `test` | テストの追加・修正（`feat` の下位） |
+| `fix` | バグ修正 |
+| `docs` | ドキュメントの追加・更新 |
+| `refactor` | 機能追加でもバグ修正でもないコード変更 |
+| `perf` | パフォーマンス改善（`refactor` の下位） |
+| `remove` | コードの削除（`refactor` の下位） |
+| `chore` | その他すべて（ビルド設定、CI、ツール類） |
+| `ci` | CI の設定ファイルやスクリプト（`chore` の下位） |
+| `build` | ビルド設定や依存関係の変更（`chore` の下位） |
+| `revert` | コミットの取り消し |
 
-### Subject line
+### 件名
 
-- **Keep it within 50 characters** so it never wraps in `git log --oneline` or the GitHub UI.
-- **No trailing period** (日本語では句点「。」も不要).
-- **Write a noun phrase** — 体言止め. Drop verb endings like 「〜した」「〜する」: 「ログイン画面のバリデーション追加」, not 「ログイン画面のバリデーションを追加した」. In English this means a noun-phrase summary of the change, not a sentence.
-- **State What, not How.** Details, background and rationale go in the body from line 2 onward.
+- **50 文字以内に収める。** `git log --oneline` や GitHub の UI で折り返されないようにするため。
+- **末尾に句点を付けない**（日本語の「。」も、英語のピリオドも不要）。
+- **体言止めで書く。** 「〜した」「〜する」のような動詞の語尾を落とす。「ログイン画面のバリデーションを追加した」ではなく「ログイン画面のバリデーション追加」。英語の場合は、文ではなく変更内容を名詞句で要約することを意味する。
+- **How ではなく What を書く。** 詳細、背景、理由は 2 行目以降の本文に書く。
 
-### Body
+### 本文
 
-- Separate from the subject with a blank line.
-- Explain why the change was needed and anything a reviewer cannot read off the diff.
-- Optional for a self-evident one-liner; expected when the change carries a decision.
+- 件名との間に空行を 1 行入れる。
+- その変更がなぜ必要だったか、差分からは読み取れないことを説明する。
+- 自明な 1 行の変更なら省略してよい。判断を伴う変更では書くことが期待される。
 
-### Issue references
+### Issue の参照
 
-When the project is tied to issues or tickets, put the number in the body (`#1`, `REDMINE-123`) — not in the subject, where it eats into the 50 characters.
+プロジェクトが issue やチケットと紐づいている場合は、番号（`#1`、`REDMINE-123`）を本文に書く。50 文字の枠を食う件名には書かない。
 
-## Message language
+## メッセージの言語
 
-Match the repository. Run `git log --oneline -20` before writing the first commit in an unfamiliar repo and follow what is already there — Japanese repo, Japanese message; English repo, English message. Do not mix languages within one repository.
+リポジトリに合わせる。初めてのリポジトリで最初のコミットを書く前に `git log --oneline -20` を実行し、既存のものに従う。日本語のリポジトリなら日本語、英語のリポジトリなら英語で書く。1 つのリポジトリ内で言語を混在させない。
 
-The 50-character limit is measured against Japanese text; for English, aim for the same visual length (roughly 50 characters, ~7 words).
+50 文字の上限は日本語の文字数で数える。英語の場合は同程度の見た目の長さ（およそ 50 文字、7 語程度）を目安にする。
 
-## Workflow
+## 作業の流れ
 
-1. `git status` and `git diff` (plus `git diff --staged`) to see the full change.
-2. `git log --oneline -20` to pick up the repository's message language and style.
-3. Group the changes into revert-safe, single-concern commits; stage each group with `git add <paths>` and commit it before moving to the next.
-4. Write the message per the format above, then verify with `git log -1 --stat` that the commit contains exactly what was intended.
+1. `git status` と `git diff`（および `git diff --staged`）で変更の全体を確認する。
+2. `git log --oneline -20` でリポジトリのメッセージの言語とスタイルを把握する。
+3. 変更を、revert しても壊れない単一の関心事のコミットにまとめる。グループごとに `git add <paths>` でステージしてコミットし、それから次に進む。
+4. 上記の形式でメッセージを書き、`git log -1 --stat` でコミットが意図したとおりの内容だけを含んでいることを確認する。
 
-Before submitting a PR, tidy the history with `git rebase -i` so each commit follows these rules.
+PR を出す前に、`git rebase -i` で履歴を整え、各コミットがこれらの規約に沿うようにする。
 
-## Examples
+## 例
 
 ```
 feat: ユーザー登録画面のバリデーション追加
@@ -110,8 +110,8 @@ fix: 一覧画面で0件時にエラーとなる不具合の修正
 chore: CIのNode.jsバージョンを20に更新
 ```
 
-Anti-patterns:
+アンチパターン:
 
-- `修正` — What is missing.
-- `feat: ログイン機能を追加しました。` — 体言止めでない、句点あり.
-- `feat: #42 ユーザー登録画面のバリデーション追加とエラーメッセージ文言の見直しとテスト追加` — over 50 chars, issue number in the subject, multiple concerns in one commit.
+- `修正` — What がない。
+- `feat: ログイン機能を追加しました。` — 体言止めでない、句点あり。
+- `feat: #42 ユーザー登録画面のバリデーション追加とエラーメッセージ文言の見直しとテスト追加` — 50 文字超、件名に issue 番号、複数の関心事を 1 コミットに含めている。

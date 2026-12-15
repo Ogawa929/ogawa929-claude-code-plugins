@@ -1,32 +1,32 @@
 ---
-description: Undo /statusline-pack:setup by putting the previous status line back into ~/.claude/settings.json. Does nothing if statusline-pack was never applied.
+description: /statusline-pack:setup を取り消し、以前のステータスラインを ~/.claude/settings.json に戻します。statusline-pack が一度も適用されていなければ何もしません。
 disable-model-invocation: true
 ---
 
 # statusline-pack: restore
 
-Undo statusline-pack's changes to `~/.claude/settings.json` by running the plugin's `restore.py` script and reporting what it did. Follow these steps in order.
+プラグインの `restore.py` スクリプトを実行して statusline-pack による `~/.claude/settings.json` への変更を取り消し、その結果を報告します。以下の手順を順番に実行してください。
 
-## 1. Run the script
+## 1. スクリプトを実行する
 
-Run this exactly, with no arguments:
+引数なしで、次をそのまま実行します。
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/restore.py"
 ```
 
-**Never edit `~/.claude/settings.json` yourself with the Edit or Write tool.** All reading and writing of that file is this script's job, so that formatting and untouched keys stay stable across runs.
+**`~/.claude/settings.json` を Edit や Write ツールで自分で編集してはいけません。** 書式や変更対象外のキーを実行のたびに安定させるため、このファイルの読み書きはすべてこのスクリプトの役割です。
 
-If the script exits with a non-zero code, show the user its stderr output verbatim and stop there. Do not attempt any manual recovery or fall back to editing files by hand.
+スクリプトが 0 以外の終了コードで終わった場合は、その stderr 出力をそのままユーザーに示し、そこで止めてください。手動での復旧や、手でファイルを編集するやり方に切り替えることはしないでください。
 
-## 2. Report the result
+## 2. 結果を報告する
 
-Read the script's stdout and report which of these three outcomes happened:
+スクリプトの stdout を読み、次の 3 つの結果のどれが起きたかを報告します。
 
-- the previous `statusLine` setting was put back
-- the `statusLine` key was removed entirely (there was no status line configured before statusline-pack was applied)
-- statusline-pack was not currently applied, so `settings.json` was left unmodified — in this case, also report what the current `statusLine` setting is (if any), as shown in the script's output
+- 以前の `statusLine` 設定が元に戻された
+- `statusLine` キーが完全に削除された（statusline-pack の適用前にはステータスラインが設定されていなかった）
+- statusline-pack は現在適用されていなかったため、`settings.json` は変更されなかった。この場合は、スクリプトの出力に示された現在の `statusLine` 設定（あれば）も報告する
 
-## 3. Closing note
+## 3. 締めくくり
 
-If a status line was restored or removed (i.e. the first or second outcome above), tell the user that `~/.claude/statusline-pack.py` and `~/.claude/statusline-pack.json` were left in place, not deleted, so `/statusline-pack:setup` can reapply statusline-pack at any time without losing prior customization.
+ステータスラインが元に戻された、または削除された場合（上記の 1 つ目か 2 つ目の結果）は、`~/.claude/statusline-pack.py` と `~/.claude/statusline-pack.json` は削除されずに残っているため、`/statusline-pack:setup` でいつでも以前のカスタマイズを失わずに statusline-pack を再適用できることをユーザーに伝えてください。

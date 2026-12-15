@@ -1,7 +1,7 @@
 {
   "name": "git-commit",
-  "version": "0.1.0",
-  "description": "Applies a house commit convention when creating commits: prefix-tagged subjects (feat/fix/docs/refactor/chore/revert), a 50-character noun-phrase summary, What in the subject and Why in the body, and revert-safe commit granularity.",
+  "version": "0.1.1",
+  "description": "コミット作成時にコミット規約を適用します。プレフィックス付きの件名（feat/fix/docs/refactor/chore/revert）、50 文字以内の体言止めの要約、件名に What・本文に Why、revert しても壊れないコミット粒度。",
   "author": {
     "name": "Teruyoshi Ogawa"
   },

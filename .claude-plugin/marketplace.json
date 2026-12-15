@@ -3,33 +3,33 @@
   "owner": {
     "name": "Teruyoshi Ogawa"
   },
-  "description": "A personal plugin marketplace for Claude Code, hosting a curated collection of reusable skills.",
+  "description": "Claude Code 向けの個人用プラグインマーケットプレイス。再利用可能なスキルを厳選して収録しています。",
   "plugins": [
     {
       "name": "impl-flow",
       "source": "./plugins/impl-flow",
-      "description": "Interviews you into a use-case document that an independent agent then reviews adversarially, breaks the feature down into commit-sized implementation plans, and executes them with subagents sized to each plan's complexity. Run /impl-flow:spec (design+plan) and /impl-flow:implement independently, or /impl-flow:all for the full pipeline in one go. For changes to something that already exists, /impl-flow:fix is a lighter fix mode that revises the existing use-case document and hunts for what a partial fix would leave behind.",
+      "description": "ヒアリングを通じてユースケース文書を作成し、独立したエージェントによる敵対的レビューにかけたうえで、機能をコミット単位の実装計画に分解し、各計画の複雑度に応じたサブエージェントで実行します。/impl-flow:spec（設計＋計画）と /impl-flow:implement を個別に実行するか、/impl-flow:all で全工程を一度に実行します。既存の機能を変更する場合は、軽量な修正モード /impl-flow:fix が既存のユースケース文書を改訂し、部分的な修正で取り残される箇所を洗い出します。",
       "category": "productivity",
       "tags": ["workflow", "planning", "subagents", "requirements", "bugfix"]
     },
     {
       "name": "git-commit",
       "source": "./plugins/git-commit",
-      "description": "An auto-triggered skill that applies a house commit convention: prefix-tagged subjects (feat/fix/docs/refactor/chore/revert), a 50-character noun-phrase summary with no trailing period, What in the subject and Why in the body, and revert-safe commit granularity. Follows the repository's existing commit language.",
+      "description": "コミット規約を適用する自動起動スキル。プレフィックス付きの件名（feat/fix/docs/refactor/chore/revert）、末尾に句点を付けない 50 文字以内の体言止めの要約、件名に What・本文に Why、revert しても壊れないコミット粒度を守らせます。メッセージの言語はリポジトリの既存コミットに合わせます。",
       "category": "workflow",
       "tags": ["git", "commit", "convention", "conventional-commits"]
     },
     {
       "name": "statusline-pack",
       "source": "./plugins/statusline-pack",
-      "description": "A configurable Claude Code status line: model, directory, git branch, context usage bar, cost, session duration and more, in one to three lines. Run /statusline-pack:setup to install a preset into ~/.claude and wire up settings.json, hand-edit ~/.claude/statusline-pack.json to change the segments, and /statusline-pack:restore to put your previous status line back.",
+      "description": "設定可能な Claude Code のステータスライン。モデル、ディレクトリ、git ブランチ、コンテキスト使用量バー、コスト、セッション時間などを 1〜3 行で表示します。/statusline-pack:setup でプリセットを ~/.claude にインストールして settings.json を設定し、~/.claude/statusline-pack.json を手で編集して表示項目を変え、/statusline-pack:restore で以前のステータスラインに戻せます。",
       "category": "productivity",
       "tags": ["statusline", "ui", "git", "context", "cost"]
     },
     {
       "name": "drawio-diagram",
       "source": "./plugins/drawio-diagram",
-      "description": "An auto-triggered skill for draw.io / diagrams.net files that enforces human-readable layout: no overlapping shapes, edges or labels, text that fits inside its shape, categories shown through both colour and position, and a canvas enlarged to fit the content instead of the content squeezed to fit the canvas. Ships a validator script that checks the generated XML, and per-notation rules for ER, sequence, state, network and class diagrams.",
+      "description": "draw.io / diagrams.net ファイル向けの自動起動スキル。人が読めるレイアウトを徹底させます。図形・線・ラベルを重ねない、テキストを図形内に収める、分類を色と配置の両方で示す、内容をキャンバスに押し込むのではなくキャンバスを内容に合わせて広げる。生成した XML を検査するバリデータスクリプトと、ER 図・シーケンス図・状態遷移図・ネットワーク図・クラス図それぞれの記法ルールを同梱しています。",
       "category": "documentation",
       "tags": ["drawio", "diagram", "layout", "mxgraph", "visualization"]
     }

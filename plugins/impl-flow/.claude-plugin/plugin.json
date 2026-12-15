@@ -1,7 +1,7 @@
 {
   "name": "impl-flow",
-  "version": "0.4.0",
-  "description": "Interviews you into an adversarially reviewed use-case document, breaks the feature down into commit-sized implementation plans and executes them with subagents sized to each plan's complexity. Run /impl-flow:spec (design+plan) and /impl-flow:implement independently, or /impl-flow:all for the full pipeline in one go. For changes to something that already exists, /impl-flow:fix is a lighter fix mode that revises the existing use-case document and hunts for what a partial fix would leave behind.",
+  "version": "0.4.1",
+  "description": "ヒアリングを通じて敵対的レビュー済みのユースケース文書を作成し、機能をコミット単位の実装計画に分解して、各計画の複雑度に応じたサブエージェントで実行します。/impl-flow:spec（設計＋計画）と /impl-flow:implement を個別に実行するか、/impl-flow:all で全工程を一度に実行します。既存の機能を変更する場合は、軽量な修正モード /impl-flow:fix が既存のユースケース文書を改訂し、部分的な修正で取り残される箇所を洗い出します。",
   "author": {
     "name": "Teruyoshi Ogawa"
   },
