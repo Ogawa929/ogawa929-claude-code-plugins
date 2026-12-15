@@ -36,7 +36,7 @@
     {
       "name": "screen-recorder",
       "source": "./plugins/screen-recorder",
-      "description": "An auto-triggered skill that opens a self-contained HTML page recording the screen, a window or a browser tab with the browser's Screen Capture API and MediaRecorder, and saves a .webm file. File size is set up front by a quality preset (resolution cap, frame rate, bitrate) or custom settings explained in the page, since MediaRecorder compresses only while recording. Includes a launcher for macOS, Linux, Windows and WSL that uses $BROWSER when set, and a guide to opening the page on other machines, over SSH and in containers.",
+      "description": "画面全体・ウィンドウ・ブラウザのタブを、ブラウザの Screen Capture API と MediaRecorder で録画して .webm ファイルに保存する自己完結型の HTML ページを開く自動起動スキル。MediaRecorder は録画中にしか圧縮しないため、ファイルサイズは録画前に品質プリセット（解像度の上限・フレームレート・ビットレート）か、ページ内で説明しているカスタム設定で決めます。$BROWSER が設定されていればそれを使う macOS・Linux・Windows・WSL 向けの起動スクリプトと、ほかのマシン・SSH・コンテナでの開き方のガイドを同梱しています。",
       "category": "productivity",
       "tags": ["screen-recording", "webm", "mediarecorder", "browser", "wsl"]
     }

@@ -1,103 +1,103 @@
 ---
 name: screen-recorder
-description: Use when the user wants to record a video of their screen, a window or a browser tab ("画面録画して", "画面を撮影したい", "操作を動画で残したい", "スクリーンレコーディング", "record my screen", "make a screen recording"), or asks how to open this screen recorder on another machine, OS or remote setup. Opens a self-contained HTML page that records with the browser's Screen Capture API and MediaRecorder and saves a .webm file. File size is set up front by a quality preset (resolution, frame rate, bitrate), because MediaRecorder compresses only while recording and the page does not re-encode afterwards. Do NOT use for still screenshots, for terminal-session recording (asciinema), or for editing or converting an existing video.
+description: 画面全体・ウィンドウ・ブラウザのタブを動画として録画したいとき（「画面録画して」「画面を撮影したい」「操作を動画で残したい」「スクリーンレコーディング」"record my screen", "make a screen recording", "screen capture video"）や、この録画ページを別のマシン・OS・リモート環境で開く方法を聞かれたときに使う。ブラウザの Screen Capture API と MediaRecorder で録画する自己完結型の HTML ページを開き、.webm ファイルとして保存する。MediaRecorder は録画中にしか圧縮せず、このページも録画後に再エンコードしないため、ファイルサイズは録画前に品質プリセット（解像度・フレームレート・ビットレート）で決める。静止画のスクリーンショット、ターミナル操作のテキスト記録（asciinema）、既存の動画の編集や変換には使わない。
 ---
 
-# Screen Recorder
+# 画面録画
 
-A one-file page records the screen in the user's own browser and saves WebM. Claude opens the page and explains the choices. The recording itself needs the user's clicks: browsers do not let a script choose what to share.
+1 ファイルの HTML ページが、ユーザー自身のブラウザで画面を録画し WebM で保存する。Claude はページを開き、選択肢を説明する。録画そのものにはユーザーのクリックが必要になる。共有する画面をスクリプトから選ぶことはブラウザが許可しないためである。
 
-| File | Role |
-|------|------|
-| `assets/recorder.html` | The recorder page. No dependencies, works offline, uploads nothing |
-| `scripts/open-recorder.sh` | Detects the environment and opens the page |
-| `references/launching.md` | How to open the page on each OS and remote setup, where files are saved, troubleshooting |
+| ファイル | 役割 |
+|----------|------|
+| `assets/recorder.html` | 録画ページ。依存なし、オフラインで動作し、何もアップロードしない |
+| `scripts/open-recorder.sh` | 環境を判定してページを開く |
+| `references/launching.md` | OS・リモート環境ごとのページの開き方、保存先、トラブルシューティング |
 
-## Workflow
+## 手順
 
-1. **Open the page.**
+1. **ページを開く。**
 
    ```bash
    bash ${CLAUDE_PLUGIN_ROOT}/skills/screen-recorder/scripts/open-recorder.sh
    ```
 
-   It prints `key: value` lines (`environment`, `page`, `target`, `file-url`, `opener`, `status`). Act on `status`:
+   `key: value` 形式の行（`environment`、`page`、`target`、`file-url`、`opener`、`status`）が出力される。`status` に応じて対応する。
 
-   | status | Meaning | Next |
-   |--------|---------|------|
-   | `launched` | An opener ran | Step 2 |
-   | `no-display` (exit 2) | No graphical session: SSH, container, CI | `references/launching.md` § Remote machines |
-   | `failed` (exit 1) | No opener worked | Give the user `file-url` to paste into Chrome, Edge or Firefox; for a lasting fix, `references/launching.md` |
+   | status | 意味 | 次の対応 |
+   |--------|------|----------|
+   | `launched` | 起動コマンドが実行できた | 手順 2 へ |
+   | `no-display`（終了コード 2） | GUI のない環境（SSH、コンテナ、CI） | `references/launching.md` の「7. リモートマシン」 |
+   | `failed`（終了コード 1） | どの起動方法も使えなかった | `file-url` を Chrome・Edge・Firefox のアドレス欄に貼ってもらう。恒久的な対処は `references/launching.md` |
 
-   Do not retry the script with guessed variations; read the reference instead. `launched` means only that the opener ran. If the user sees no page, go to the reference's troubleshooting table.
+   推測で引数を変えてスクリプトを再実行しない。代わりにリファレンスを読む。`launched` は起動コマンドが実行できたことしか意味しない。ユーザーの画面にページが出ていなければ、リファレンスのトラブルシューティング表に進む。
 
-2. **Tell the user how to record**, briefly and in their language:
-   1. Pick a quality preset (table below; Low is the default). The page remembers the choice for next time.
-   2. Optionally tick screen/tab audio and microphone.
-   3. Press **Start recording** and choose an entire screen, a window or a tab in the browser's dialog. For sound, tick **Share audio** in that dialog.
-   4. Stop with **Stop & finish** or the browser's **Stop sharing** bar. Pause and resume are available.
-   5. Check the playback, edit the file name, then **Save as…** (pick a location; Chrome and Edge) or **Download** (the browser's download folder).
+2. **録画の手順をユーザーに伝える。** 簡潔に、ユーザーの言語で。ボタン名はブラウザの言語に合わせて日本語か英語で表示される。
+   1. 品質プリセットを選ぶ（下の表。既定は「低」）。ページは選択を次回まで覚えている。
+   2. 必要なら「画面・タブの音声」と「マイク」にチェックを入れる。
+   3. **録画を開始**（Start recording）を押し、ブラウザのダイアログで画面全体・ウィンドウ・タブのいずれかを選ぶ。音も録るには、そのダイアログで **音声を共有** にチェックを入れる。
+   4. **停止して完了**（Stop & finish）か、ブラウザの **共有を停止** バーで止める。一時停止と再開もできる。
+   5. 再生して確認し、ファイル名を直してから、**保存先を選んで保存**（Save as…。保存場所を選べる。Chrome と Edge のみ）か **ダウンロード**（Download。ブラウザのダウンロードフォルダ）で保存する。
 
-3. **If the user wants the file in the project** (to attach to a PR or issue), find the newest download and copy it after they confirm. Default folders: macOS and Linux `~/Downloads`, Windows `%USERPROFILE%\Downloads`. On WSL the browser is the Windows one, so look on the Windows side:
+3. **ファイルをプロジェクトに取り込みたい場合**（PR や issue に添付するなど）は、最新のダウンロードファイルを探し、ユーザーの確認を取ってからコピーする。既定のフォルダは macOS と Linux が `~/Downloads`、Windows が `%USERPROFILE%\Downloads`。WSL ではブラウザが Windows 側なので、Windows 側を探す。
 
    ```bash
    ls -t "$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")/Downloads"/screen-recording-*.webm | head -1
    ```
 
-## Quality presets
+## 品質プリセット
 
-| Preset | Max resolution | fps | Video | Audio | Estimate |
-|--------|----------------|-----|-------|-------|----------|
-| Low (default) | 1280×720 | 15 | 500 kbps | 64 kbps | ≈ 4 MB/min |
-| Standard | 1920×1080 | 30 | 1.5 Mbps | 96 kbps | ≈ 12 MB/min |
-| High | 1920×1080 | 30 | 4 Mbps | 128 kbps | ≈ 31 MB/min |
-| Maximum | native | 60 | 8 Mbps | 160 kbps | ≈ 61 MB/min |
+| プリセット | 解像度の上限 | fps | 映像 | 音声 | 目安 |
+|------------|--------------|-----|------|------|------|
+| 低（既定） | 1280×720 | 15 | 500 kbps | 64 kbps | 約 4 MB/分 |
+| 標準 | 1920×1080 | 30 | 1.5 Mbps | 96 kbps | 約 12 MB/分 |
+| 高 | 1920×1080 | 30 | 4 Mbps | 128 kbps | 約 31 MB/分 |
+| 最高 | 元の解像度 | 60 | 8 Mbps | 160 kbps | 約 61 MB/分 |
 
-Estimate = (video + audio kbps) × 60 ÷ 8 ÷ 1000, with audio counted only when it is on. The bitrate is the encoder's target, not a guarantee:
+目安 = （映像 + 音声 kbps）× 60 ÷ 8 ÷ 1000。音声はオンのときだけ加算する。ビットレートはエンコーダの目標値であり、保証ではない。
 
-- Mostly still screens (documents, an IDE, slides) come out well below the estimate.
-- Full-screen motion (video playback, games) can exceed it. In a Chrome test with full-screen motion, Standard came out about 20% over and Low stayed under.
-- High and Maximum work as ceilings: the encoder spends only what the content needs, so they are often far below their estimate.
+- 動きの少ない画面（ドキュメント、IDE、スライド）は目安を大きく下回る。
+- 全画面の激しい動き（動画再生、ゲーム）では目安を超えることがある。全画面が動く内容で Chrome を計測したところ、「標準」は約 20% 超過し、「低」は目安内に収まった。
+- 「高」と「最高」は上限として働く。エンコーダは内容に必要な分しか使わないため、目安を大きく下回ることが多い。
 
-The page shows the estimate for the current settings, and the real rate (MB/min) while recording.
+ページには現在の設定での目安が表示され、録画中は実際のペース（MB/分）が表示される。
 
-Choosing for the user:
+ユーザーに合わせた選び方:
 
-- **Must fit an upload limit** (chat, issue tracker): divide the limit by the estimate to get the maximum minutes. Prefer Low for anything longer than a few minutes.
-- **Small text must stay readable** (code, terminal): Standard or High. Do not go below 1080p for code.
-- **Smooth motion** (animation, games): Maximum.
-- **Anything else**: *Advanced settings* lets the user set each value. The page explains every setting with guide values, and has a bitrate-to-size table whose rows apply their value on click. Changing any value switches to custom settings.
+- **アップロード上限に収めたい**（チャット、issue トラッカー）: 上限を目安で割ると録画できる最大の分数になる。数分を超えるなら「低」を勧める。
+- **小さい文字を読めるようにしたい**（コード、ターミナル）: 「標準」か「高」。コードを映すなら 1080p 未満にしない。
+- **動きを滑らかにしたい**（アニメーション、ゲーム）: 「最高」。
+- **それ以外**: **詳細設定** で各値を個別に設定できる。ページには設定ごとの説明と目安の値、行をクリックするとその値を適用できるビットレートとサイズの早見表がある。どれかの値を変えるとカスタム設定になる。
 
-How the advanced settings interact, for explaining them:
+詳細設定の各値がどう効くか（説明するとき用）:
 
-| Setting | Effect on size | Effect on picture | Guide |
-|---------|----------------|-------------------|-------|
-| Video bitrate | Decides it (1 Mbps ≈ 7.5 MB/min) | Too low blurs or blocks moving parts | 300–500 kbps 720p walkthrough · 1–1.5 Mbps 1080p code · 4 Mbps+ heavy motion |
-| Max resolution | Small; still screens shrink when lowered | Lower = cleaner at the same bitrate; higher keeps fine text but needs more bitrate | 720p flow of a walkthrough · 1080p small text |
-| Frame rate | Small on still screens, larger on busy ones | Lower = choppier motion, cleaner frames | 5–10 slides · 15 clicks · 30 scrolling · 60 games/video |
-| Audio bitrate | Minor (64 kbps ≈ 0.5 MB/min) | — | 48–64 voice · 96–128 with music/effects |
-| Codec | None at the same bitrate | Efficiency and CPU load: VP9 balanced (default), VP8 lighter, AV1 most efficient but heaviest | Lower the bitrate when moving to a more efficient codec |
+| 設定 | サイズへの影響 | 画質への影響 | 目安 |
+|------|----------------|--------------|------|
+| 映像ビットレート | サイズをほぼ決める（1 Mbps ≈ 7.5 MB/分） | 低すぎると動いた部分がぼやける・ブロック状になる | 300〜500 kbps: 720p の操作説明 · 1〜1.5 Mbps: 1080p でコード · 4 Mbps 以上: 激しい動き |
+| 解像度の上限 | 小さい。下げると静かな画面ではさらに小さくなる | 下げると同じビットレートでもきれいになる。上げると細かい文字が残るが、ビットレートも必要になる | 720p: 操作の流れを見せる · 1080p: 小さい文字 |
+| フレームレート | 静かな画面では小さく、動きの多い画面では大きい | 下げると動きはカクつくが、1 コマがきれいになる | 5〜10: スライド · 15: クリック中心 · 30: スクロール · 60: ゲーム・動画 |
+| 音声ビットレート | わずか（64 kbps ≈ 0.5 MB/分） | — | 48〜64: 話し声 · 96〜128: BGM・効果音あり |
+| コーデック | ビットレートが同じならほぼ変わらない | 効率と CPU 負荷が変わる。VP9 はバランス型（既定）、VP8 は軽い、AV1 は最も効率が良いが最も重い | 効率の良いコーデックに変えたら、ビットレートを下げる |
 
-## Limits: do not promise these
+## 制約: 約束してはいけないこと
 
-- **No compression after recording.** MediaRecorder compresses only while recording, and this page does not re-encode a finished file. Re-encoding is possible with ffmpeg (`ffmpeg -i in.webm -c:v libvpx-vp9 -crf 40 -b:v 0 -c:a copy out.webm`) or, inside a browser, with the WebCodecs API, but neither is part of this skill. Offer ffmpeg only if it is installed.
-- **The resolution cap is a request to the browser.** Chrome and Edge apply it; if a browser ignores it, the page shows a warning with the actual size.
-- **Browsers:** desktop Chrome, Edge and Firefox. Safari may not record WebM, and phones and tablets have no screen capture. The page detects both and says so.
-- **Audio depends on the browser and OS.** Chrome shares tab audio everywhere and entire-screen audio on Windows and ChromeOS. It records no audio for a single window, and Firefox records no screen audio at all. The microphone works everywhere.
-- **Secure context only.** The page must load from `file://`, `http://localhost` or `https://`. A plain `http://` LAN address disables screen capture.
-- **Claude cannot press the buttons or pick the screen.** The user does both.
-- The saved file has its duration written into the WebM header, which MediaRecorder leaves out, so players can show its length and seek. If the page warns that this failed, `ffmpeg -i in.webm -c copy out.webm` repairs the file.
+- **録画後の圧縮はない。** MediaRecorder は録画中にしか圧縮せず、このページも録画済みのファイルを再エンコードしない。再エンコードは ffmpeg（`ffmpeg -i in.webm -c:v libvpx-vp9 -crf 40 -b:v 0 -c:a copy out.webm`）や、ブラウザ内なら WebCodecs API で可能だが、どちらもこのスキルには含まれない。ffmpeg はインストールされている場合にだけ提案する。
+- **解像度の上限はブラウザへの要求にすぎない。** Chrome と Edge は適用する。ブラウザが無視した場合は、ページが実際のサイズを添えて警告を出す。
+- **ブラウザ:** デスクトップ版の Chrome・Edge・Firefox。Safari は WebM で録画できない場合があり、スマートフォンとタブレットには画面キャプチャがない。ページはどちらも検出して表示する。
+- **音声はブラウザと OS に依存する。** Chrome はタブの音声をどこでも共有でき、画面全体の音声は Windows と ChromeOS で共有できる。単一ウィンドウの音声は録れず、Firefox は画面の音声をまったく録れない。マイクはどこでも使える。
+- **安全なコンテキストでのみ動く。** ページは `file://`、`http://localhost`、`https://` のいずれかで読み込む必要がある。LAN の `http://` アドレスでは画面キャプチャが無効になる。
+- **Claude はボタンを押すことも、画面を選ぶこともできない。** どちらもユーザーが行う。
+- MediaRecorder は WebM のヘッダーに再生時間を書かないため、保存するファイルにはページが再生時間を書き込む。これでプレーヤーが長さを表示し、シークできる。書き込みに失敗したとページが警告した場合は、`ffmpeg -i in.webm -c copy out.webm` でファイルを修復できる。
 
-## Explaining setup on another machine
+## 別のマシンでの開き方を説明する
 
-When the user asks how someone else can open the recorder, or the launcher failed, read `references/launching.md` and give the section for that environment. Quick map:
+ほかの人が録画ページを開く方法を聞かれたとき、または起動スクリプトが失敗したときは、`references/launching.md` を読み、その環境の節を伝える。早見表:
 
-| Environment | One-liner |
-|-------------|-----------|
+| 環境 | コマンド |
+|------|----------|
 | macOS | `open recorder.html` |
-| Linux desktop | `xdg-open recorder.html` |
-| Windows (PowerShell) | `Start-Process .\recorder.html` |
-| WSL | `"$BROWSER" "$(wslpath -w recorder.html)"` or `explorer.exe "$(wslpath -w recorder.html)"` |
-| SSH, Dev Container, Codespaces | Copy the file to the local machine, or serve it on localhost through port forwarding |
+| Linux デスクトップ | `xdg-open recorder.html` |
+| Windows（PowerShell） | `Start-Process .\recorder.html` |
+| WSL | `"$BROWSER" "$(wslpath -w recorder.html)"` または `explorer.exe "$(wslpath -w recorder.html)"` |
+| SSH、Dev Container、Codespaces | ファイルをローカルマシンにコピーするか、ポートフォワーディング経由で localhost から配信する |
 
-The page is a single self-contained file, so the simplest way to share it is to send `recorder.html` itself: double-clicking it opens it in the default browser.
+ページは自己完結した 1 ファイルなので、いちばん簡単な共有方法は `recorder.html` そのものを渡すことである。ダブルクリックすれば既定のブラウザで開く。

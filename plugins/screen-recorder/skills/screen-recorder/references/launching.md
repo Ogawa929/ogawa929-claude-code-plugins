@@ -1,178 +1,178 @@
-# Opening the recorder page
+# 録画ページの開き方
 
-How to open `assets/recorder.html` in each environment, where recordings end up, and what to do when something goes wrong. Explain the matching section to the user in their language. Do not paste the whole file.
+環境ごとの `assets/recorder.html` の開き方、録画の保存先、うまくいかないときの対処をまとめる。ユーザーには該当する節だけを、ユーザーの言語で説明する。ファイル全体を貼り付けない。
 
-## Contents
+## 目次
 
-1. Requirements
-2. The launcher script
+1. 動作要件
+2. 起動スクリプト
 3. macOS
-4. Linux desktop
+4. Linux デスクトップ
 5. Windows
 6. WSL
-7. Remote machines (SSH, Dev Containers, Codespaces, Docker)
-8. Where recordings are saved
-9. Troubleshooting
+7. リモートマシン（SSH、Dev Containers、Codespaces、Docker）
+8. 録画の保存先
+9. トラブルシューティング
 
-## 1. Requirements
+## 1. 動作要件
 
-| Item | Requirement |
-|------|-------------|
-| Browser | Desktop Chrome, Edge or Firefox, any recent version. Safari may not record WebM; phones and tablets cannot capture the screen |
-| How the page is loaded | A secure context: `file://` (opening the file directly), `http://localhost` / `http://127.0.0.1`, or `https://`. On `http://<LAN IP>` the browser hides `getDisplayMedia` and the page reports it |
-| Where the browser runs | On the machine whose screen is recorded. A browser on a remote host records the remote screen, not the user's |
-| Network | None. The page loads nothing and uploads nothing |
+| 項目 | 要件 |
+|------|------|
+| ブラウザ | デスクトップ版の Chrome・Edge・Firefox（最近のバージョンならどれでもよい）。Safari は WebM で録画できない場合があり、スマートフォンとタブレットは画面をキャプチャできない |
+| ページの読み込み方 | 安全なコンテキストであること。`file://`（ファイルを直接開く）、`http://localhost` / `http://127.0.0.1`、`https://` のいずれか。`http://<LAN の IP>` ではブラウザが `getDisplayMedia` を無効にし、ページがその旨を表示する |
+| ブラウザを動かす場所 | 録画したい画面があるマシン。リモートホスト上のブラウザが録画するのはリモートの画面であり、ユーザーの画面ではない |
+| ネットワーク | 不要。ページは何も読み込まず、何もアップロードしない |
 
-## 2. The launcher script
+## 2. 起動スクリプト
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/screen-recorder/scripts/open-recorder.sh          # open the page
-bash ${CLAUDE_PLUGIN_ROOT}/skills/screen-recorder/scripts/open-recorder.sh --print  # only print where it is
+bash ${CLAUDE_PLUGIN_ROOT}/skills/screen-recorder/scripts/open-recorder.sh          # ページを開く
+bash ${CLAUDE_PLUGIN_ROOT}/skills/screen-recorder/scripts/open-recorder.sh --print  # 開かずに場所だけ表示する
 ```
 
-Order of attempts:
+試す順番:
 
 ```
-$BROWSER set? ──yes──▶ each ":"-separated entry, "%s" replaced by the target (or target appended)
-     │ no / all failed
+$BROWSER あり？ ──yes──▶ ":" 区切りの各エントリを順に試す（"%s" を対象パスに置換、なければ末尾に追加）
+     │ なし / すべて失敗
      ▼
 macOS ─▶ open
 WSL   ─▶ wslview ─▶ explorer.exe ─▶ cmd.exe /c start
-Win   ─▶ explorer.exe ─▶ cmd.exe /c start          (Git Bash, as Claude Code uses on Windows)
-Linux ─▶ no $DISPLAY / $WAYLAND_DISPLAY? ─▶ status: no-display (exit 2)
+Win   ─▶ explorer.exe ─▶ cmd.exe /c start          （Git Bash。Windows 版 Claude Code が使うシェル）
+Linux ─▶ $DISPLAY / $WAYLAND_DISPLAY がない？ ─▶ status: no-display（終了コード 2）
       ─▶ xdg-open ─▶ gio open ─▶ sensible-browser ─▶ x-www-browser
 ```
 
-On WSL the script hands openers the **Windows** path (`\\wsl.localhost\<distro>\...`), because `$BROWSER` there normally forwards to a Windows program that cannot read a Linux path. If `$BROWSER` is a Linux browser running under WSLg, set `SCREEN_RECORDER_PATH_STYLE=linux`. Note that a WSLg browser sees only Linux windows, so the Windows browser is the better choice for recording the desktop.
+WSL では、スクリプトは起動コマンドに **Windows 形式** のパス（`\\wsl.localhost\<distro>\...`）を渡す。WSL の `$BROWSER` は通常 Windows 側のプログラムに転送する仕組みで、Linux 形式のパスを読めないためである。`$BROWSER` が WSLg 上で動く Linux 版ブラウザなら、`SCREEN_RECORDER_PATH_STYLE=linux` を設定する。ただし WSLg のブラウザからは Linux のウィンドウしか見えないので、デスクトップを録画するなら Windows 側のブラウザのほうが適している。
 
 ## 3. macOS
 
 ```bash
-open recorder.html                          # default browser
-open -a "Google Chrome" recorder.html       # a specific browser
+open recorder.html                          # 既定のブラウザ
+open -a "Google Chrome" recorder.html       # ブラウザを指定する
 ```
 
-The first recording asks for **System Settings → Privacy & Security → Screen Recording** permission for the browser. The browser must be restarted after it is granted.
+初回の録画時に、ブラウザに対する **システム設定 → プライバシーとセキュリティ → 画面収録** の許可を求められる（項目名は macOS のバージョンによって少し異なる）。許可したあとはブラウザの再起動が必要。
 
-## 4. Linux desktop
+## 4. Linux デスクトップ
 
 ```bash
 xdg-open recorder.html
-# or: "$BROWSER" recorder.html / google-chrome recorder.html / firefox recorder.html
+# または: "$BROWSER" recorder.html / google-chrome recorder.html / firefox recorder.html
 ```
 
-On Wayland, screen capture goes through xdg-desktop-portal, which shows its own picker. If the picker never appears, install the portal package for the desktop (`xdg-desktop-portal-gnome`, `-kde` or `-wlr`).
+Wayland では画面キャプチャが xdg-desktop-portal を経由し、ポータル独自の選択画面が出る。選択画面が出ない場合は、デスクトップ環境に合ったポータルのパッケージ（`xdg-desktop-portal-gnome`、`-kde`、`-wlr`）をインストールする。
 
 ## 5. Windows
 
-| Shell | Command |
-|-------|---------|
+| シェル | コマンド |
+|--------|----------|
 | PowerShell | `Start-Process .\recorder.html` |
 | cmd | `start "" recorder.html` |
-| Git Bash | `start recorder.html` or `explorer.exe "$(cygpath -w recorder.html)"` |
-| Explorer | Double-click `recorder.html` |
+| Git Bash | `start recorder.html` または `explorer.exe "$(cygpath -w recorder.html)"` |
+| エクスプローラー | `recorder.html` をダブルクリック |
 
-If Windows asks which app to open the file with, choose Chrome or Edge.
+Windows が「このファイルを開く方法を選んでください」と聞いてきたら、Chrome か Edge を選ぶ。
 
 ## 6. WSL
 
-The browser runs on Windows and the file lives in the Linux file system. The Windows browser reaches it through the `\\wsl.localhost\<distro>\...` path (`wslpath -w` converts the path).
+ブラウザは Windows 上で動き、ファイルは Linux のファイルシステムにある。Windows のブラウザは `\\wsl.localhost\<distro>\...` のパスでファイルに届く（`wslpath -w` でパスを変換できる）。
 
-**With `$BROWSER` set to a Windows bridge** (the launcher's normal case):
+**`$BROWSER` が Windows への橋渡しになっている場合**（起動スクリプトの通常のケース）:
 
 ```bash
 "$BROWSER" "$(wslpath -w recorder.html)"
 ```
 
-To set up such a bridge, use either option:
+橋渡しを用意するには、次のどちらかを使う。
 
 ```bash
-# Option A: wslu
+# 方法 A: wslu を使う
 sudo apt install wslu
 echo 'export BROWSER=wslview' >> ~/.bashrc
 
-# Option B: a two-line script that passes the target to the Windows default browser
+# 方法 B: 対象を Windows の既定のブラウザに渡す 2 行のスクリプト
 mkdir -p ~/.local/bin
 printf '#!/bin/sh\nrundll32.exe url.dll,FileProtocolHandler "$1"\n' > ~/.local/bin/winbrowser
 chmod +x ~/.local/bin/winbrowser
 echo 'export BROWSER=$HOME/.local/bin/winbrowser' >> ~/.bashrc
 ```
 
-Option B needs the Windows path (`wslpath -w`). `wslview` accepts either kind of path.
+方法 B には Windows 形式のパス（`wslpath -w`）が必要。`wslview` はどちらの形式のパスも受け付ける。
 
-**Without `$BROWSER`:**
+**`$BROWSER` がない場合:**
 
 ```bash
-wslview recorder.html                               # if wslu is installed
-explorer.exe "$(wslpath -w recorder.html)"          # always available; exits 1 even on success
+wslview recorder.html                               # wslu がインストールされていれば
+explorer.exe "$(wslpath -w recorder.html)"          # 常に使える。成功しても終了コード 1 を返す
 cmd.exe /c start "" "$(wslpath -w recorder.html)"
 ```
 
-If company policy blocks `\\wsl.localhost` paths, copy the file to the Windows side and open the copy:
+会社のポリシーで `\\wsl.localhost` のパスが禁止されている場合は、ファイルを Windows 側にコピーし、そのコピーを開く。
 
 ```bash
 win_home="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"
 cp recorder.html "$win_home/Downloads/" && explorer.exe "$(wslpath -w "$win_home/Downloads/recorder.html")"
 ```
 
-## 7. Remote machines (SSH, Dev Containers, Codespaces, Docker)
+## 7. リモートマシン（SSH、Dev Containers、Codespaces、Docker）
 
-Claude Code runs on the remote host, but the screen to record belongs to the user's local machine. The page has to open in the **local** browser.
+Claude Code はリモートホストで動いているが、録画したい画面はユーザーのローカルマシンにある。ページは **ローカル** のブラウザで開く必要がある。
 
-**Option A: copy the file (simplest).** The page is one self-contained file.
+**方法 A: ファイルをコピーする（いちばん簡単）。** ページは自己完結した 1 ファイルである。
 
 ```bash
-scp user@host:<plugin-root>/skills/screen-recorder/assets/recorder.html .   # then open it locally
+scp user@host:<plugin-root>/skills/screen-recorder/assets/recorder.html .   # その後ローカルで開く
 ```
 
-In VS Code Remote (SSH, Dev Containers, Codespaces), right-click the file in the Explorer and choose **Download…**.
+VS Code のリモート開発（SSH、Dev Containers、Codespaces）では、エクスプローラーでファイルを右クリックして **ダウンロード...** を選ぶ。
 
-**Option B: serve it on localhost through port forwarding.** `localhost` counts as a secure context.
+**方法 B: ポートフォワーディング経由で localhost から配信する。** `localhost` は安全なコンテキストとして扱われる。
 
 ```bash
-# on the remote host
+# リモートホスト側
 python3 -m http.server 8765 --bind 127.0.0.1 --directory "${CLAUDE_PLUGIN_ROOT}/skills/screen-recorder/assets"
 
-# on the local machine (skip this with VS Code / Codespaces, which forward the port themselves)
+# ローカルマシン側（VS Code / Codespaces はポートを自動で転送するので不要）
 ssh -N -L 8765:127.0.0.1:8765 user@host
 ```
 
-Then open `http://localhost:8765/recorder.html` locally. A Codespaces forwarded URL (`https://…app.github.dev`) also works because it is https. Stop the server afterwards. Never open the page as `http://<host IP>:8765`: that is not a secure context, and screen capture is unavailable.
+そのうえでローカルで `http://localhost:8765/recorder.html` を開く。Codespaces が転送した URL（`https://…app.github.dev`）も https なので使える。使い終わったらサーバーを止める。`http://<ホストの IP>:8765` では絶対に開かない。安全なコンテキストではないため、画面キャプチャが使えない。
 
-With either option the recording is saved on the local machine. Upload it (`scp`, drag-and-drop into VS Code) if it is needed on the remote host.
+どちらの方法でも、録画はローカルマシンに保存される。リモートホストで必要なら、アップロードする（`scp`、VS Code へのドラッグ＆ドロップ）。
 
-## 8. Where recordings are saved
+## 8. 録画の保存先
 
-| Button | Location |
-|--------|----------|
-| **Save as…** (Chrome, Edge) | Wherever the user picks in the save dialog |
-| **Download** | The browser's download folder |
+| ボタン | 保存先 |
+|--------|--------|
+| **保存先を選んで保存**（Save as…。Chrome、Edge） | 保存ダイアログでユーザーが選んだ場所 |
+| **ダウンロード**（Download） | ブラウザのダウンロードフォルダ |
 
-Default download folders:
+既定のダウンロードフォルダ:
 
-| Environment | Folder |
-|-------------|--------|
+| 環境 | フォルダ |
+|------|----------|
 | macOS / Linux | `~/Downloads` |
 | Windows | `%USERPROFILE%\Downloads` |
-| WSL (Windows browser) | `/mnt/c/Users/<windows-user>/Downloads`, found with `wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null \| tr -d '\r')"` |
-| Remote setups | The local machine's download folder, not the remote host |
+| WSL（Windows のブラウザ） | `/mnt/c/Users/<Windows のユーザー名>/Downloads`。`wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null \| tr -d '\r')"` で求められる |
+| リモート環境 | ローカルマシンのダウンロードフォルダ（リモートホストではない） |
 
-File names default to `screen-recording-YYYYMMDD-HHMMSS.webm`.
+ファイル名の既定は `screen-recording-YYYYMMDD-HHMMSS.webm`。
 
-## 9. Troubleshooting
+## 9. トラブルシューティング
 
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| Page says it needs a secure context | Loaded from `http://<IP>` | Open the file directly, or use `http://localhost` / https |
-| Page says screen capture is not supported | Phone, tablet or very old browser | Desktop Chrome, Edge or Firefox |
-| Page says it cannot record WebM | Safari | Chrome, Edge or Firefox |
-| Nothing opens on WSL | `$BROWSER` was given a Linux path, or no bridge exists | Run `open-recorder.sh --print` and pass `target` to `explorer.exe`; set up a bridge (§ 6) |
-| Windows asks "How do you want to open this file?" | No default app for `.html` | Pick Chrome or Edge |
-| `\\wsl.localhost` path refused | Policy or an old WSL build (`\\wsl$\...`) | Copy the file to the Windows side (§ 6) |
-| `status: no-display` | SSH, container or CI shell without a GUI | § 7 |
-| No sound in the recording | **Share audio** not ticked, or a single window was shared (Chrome has no window audio) | Tick it; share a tab or, on Windows, the entire screen |
-| macOS: black screen or no picker entries | Screen Recording permission missing | System Settings → Privacy & Security → Screen Recording, then restart the browser |
-| File bigger than the estimate | Heavy motion on screen | Lower the preset or the custom bitrate; watch **Rate** while recording |
-| Choppy video at 60 fps | CPU-bound VP9 encoding | Use 30 fps or the VP8 codec |
-| Player shows no length or cannot seek | The duration patch was skipped (the page warned) | `ffmpeg -i in.webm -c copy out.webm` |
-| Recording stopped by itself | The shared tab or window closed, or **Stop sharing** was clicked | Expected; everything recorded until then is kept |
+| 症状 | 原因 | 対処 |
+|------|------|------|
+| 安全なコンテキストが必要だとページに表示される | `http://<IP>` から読み込んだ | ファイルを直接開くか、`http://localhost` / https を使う |
+| 画面キャプチャに対応していないとページに表示される | スマートフォン、タブレット、非常に古いブラウザ | デスクトップ版の Chrome・Edge・Firefox を使う |
+| WebM で録画できないとページに表示される | Safari | Chrome・Edge・Firefox を使う |
+| WSL で何も開かない | `$BROWSER` に Linux 形式のパスが渡った、または橋渡しがない | `open-recorder.sh --print` を実行して `target` を `explorer.exe` に渡す。橋渡しを用意する（6 節） |
+| Windows が「このファイルを開く方法を選んでください」と聞いてくる | `.html` の既定のアプリがない | Chrome か Edge を選ぶ |
+| `\\wsl.localhost` のパスが拒否される | ポリシー、または古い WSL（`\\wsl$\...`） | ファイルを Windows 側にコピーする（6 節） |
+| `status: no-display` | GUI のない SSH・コンテナ・CI のシェル | 7 節 |
+| 録画に音が入っていない | **音声を共有** にチェックしていない、または単一ウィンドウを共有した（Chrome はウィンドウの音声を録れない） | チェックを入れる。タブか、Windows なら画面全体を共有する |
+| macOS で画面が真っ黒、または選択画面に項目がない | 画面収録の許可がない | システム設定 → プライバシーとセキュリティ → 画面収録 で許可し、ブラウザを再起動する |
+| ファイルが目安より大きい | 画面の動きが激しい | プリセットかカスタムのビットレートを下げる。録画中は **ペース** を見る |
+| 60 fps で映像がカクつく | VP9 のエンコードで CPU が追いつかない | 30 fps にするか、VP8 コーデックを使う |
+| プレーヤーで長さが出ない・シークできない | 再生時間の書き込みが行われなかった（ページが警告を出している） | `ffmpeg -i in.webm -c copy out.webm` |
+| 録画が勝手に止まった | 共有していたタブやウィンドウが閉じられた、または **共有を停止** が押された | 想定どおりの動作。それまでに録画した分は残っている |
