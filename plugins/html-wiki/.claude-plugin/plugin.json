@@ -1,0 +1,9 @@
+{
+  "name": "html-wiki",
+  "version": "0.1.0",
+  "description": "資料・コード・メモを、ブラウザで直接開けるローカルの HTML ドキュメントや wiki にまとめる自動起動スキル。実行時に Artifacts の MCP（claude-artifacts）から最新のデザイン指針を取得し、claude.ai には公開せずローカルに保存します。1 ページ 1 テーマの分け方、共通の目次と検索、ページ間リンクなど、wiki としてまとめる考え方を示します。",
+  "author": {
+    "name": "Teruyoshi Ogawa"
+  },
+  "license": "MIT"
+}
