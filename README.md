@@ -26,6 +26,7 @@
 | `statusline-pack` | 設定可能な Claude Code のステータスライン。モデル、ディレクトリ、git ブランチ、コンテキストバー、コストなどを表示します。`/statusline-pack:setup` でプリセットを `~/.claude` にインストールして `settings.json` を設定し、`~/.claude/statusline-pack.json` を編集して表示項目を変え、`/statusline-pack:restore` で以前のステータスラインに戻せます。 |
 | `drawio-diagram` | draw.io / diagrams.net ファイル向けの自動起動スキル（スラッシュコマンドなし）。人が読める図にするためのレイアウトルールを適用します。図形・線・ラベルを重ねない、テキストを図形内に収める、分類を色と配置の両方で示す、補足テキストは簡潔にする、キャンバスを内容に合わせて広げる。描画領域が固定されている場合は確認ステップを挟みます。生成した XML の間隔・ラベルの収まり・ページのはみ出し・線の接続点の重複を検査する `scripts/validate_drawio.py` と、ER 図・シーケンス図・状態遷移図・ネットワーク図・クラス図の記法をまとめた `references/diagram-types.md` を同梱しています。 |
 | `screen-recorder` | 画面全体・ウィンドウ・ブラウザのタブを録画する自己完結型の HTML ページを開く自動起動スキル（`/screen-recorder:screen-recorder` でも呼び出せます）。ブラウザの Screen Capture API と MediaRecorder で録画して `.webm` ファイルに保存し、何もアップロードしません。MediaRecorder は録画中にしか圧縮しないため、ファイルサイズは録画前に決めます。品質プリセット（既定の「低」と「標準」「高」「最高」。それぞれ解像度の上限・フレームレート・ビットレートの組み合わせで、サイズの目安を表示）か、目安の値とビットレート・サイズの早見表を添えてページ内で説明しているカスタム設定を選び、録画中は実際のペースを確認できます。保存するファイルには WebM のヘッダーに再生時間を書き込み、プレーヤーでシークできるようにします。`scripts/open-recorder.sh` は macOS・Linux・Windows・WSL でページを開き（`$BROWSER` があれば優先）、`references/launching.md` は SSH やコンテナを含むほかの環境での開き方を説明します。 |
+| `html-wiki` | 資料・コード・メモを、ブラウザで直接開けるローカルの HTML ドキュメントや wiki にまとめる自動起動スキル（`/html-wiki:html-wiki` でも呼び出せます）。実行時に Artifacts の MCP（`claude-artifacts`）から最新のデザイン指針を取得するため、指針の更新に追従します。claude.ai には公開せず、ローカルに保存します。1 ページ 1 テーマの分け方、共通の目次と検索、ページ間リンクなど、wiki としてまとめる考え方を示します。`claude-artifacts` に接続できる環境が必要です。 |
 
 ## 新しいプラグインの追加
 
